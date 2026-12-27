@@ -88,16 +88,18 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 .anuncio{padding:16px 0;border-bottom:1px solid var(--line)}
 .anuncio .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .anuncio .precio{flex:none;font:700 24px/1 "Barlow Condensed",Barlow,sans-serif;white-space:nowrap}
+.anuncio .precio small{display:block;font:500 14px/1.4 Barlow,sans-serif;color:var(--mut);text-align:right}
+#resumen{font-size:18px;font-weight:600}
 .anuncio img{width:100%;max-height:220px;object-fit:contain;background:#0a1845;border-radius:10px;margin-bottom:10px}
 .compat{font-weight:700}.confirmada{color:var(--ok)}.probable{color:var(--warn)}.dudosa{color:var(--red)}
 .acc{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.acc a,.portal a.ir{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none}
 </style>
 <section id="secRes" hidden>
 <h2>Anuncios encontrados</h2>
-<div id="zonas"></div>
+<p id="resumen" role="status"></p><details id="detZonas"><summary>Sitios consultados</summary><div id="zonas"></div></details>
 <button class="line" id="parar" hidden style="margin-top:10px">Parar</button>
 <div class="row" id="filtros" hidden><div><label for="orden">Ordenar</label><select id="orden"><option value="c">Compatibilidad</option><option value="p">Precio, aproximado</option></select></div><div><label for="vend">Vendedor</label><select id="vend"><option value="">Todos</option><option value="particular">Particulares</option><option value="profesional">Profesionales</option></select></div></div>
-<div id="anuncios"></div>
+<div id="anuncios"></div><details id="detMas" hidden><summary id="sumMas"></summary><div id="anuncios2"></div></details>
 <details id="otras" hidden><summary>Otras páginas consultadas</summary><div id="otrasL"></div></details>
 </section>
 
@@ -110,6 +112,7 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 .portal.visto a.ir{background:var(--up);color:var(--ink)}
 .pais{font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;margin:22px 0 4px;color:var(--mut)}
 </style>
+<details id="mas" hidden><summary>Seguir buscando por otros medios</summary>
 <section id="secGem" hidden>
 <h2>Buscar con la app de Gemini</h2>
 <p class="mut" id="gemInfo">Gratis y sin clave: copia el encargo, abre Gemini y pégalo.</p>
@@ -119,8 +122,8 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 </section>
 
 <section id="secPort" hidden>
-<h2>Portal por portal</h2>
-<p class="mut">Cada botón abre el portal con la búsqueda hecha en su idioma. Si no sale nada, cambia la forma de buscar:</p>
+<h2>Portales que no se dejan leer</h2>
+<p class="mut">Sus normas o sus bloqueos no permiten traer aquí los anuncios. El botón abre la búsqueda ya hecha en su idioma. Si no sale nada, cambia la forma de buscar:</p>
 <div class="scroll" id="modos" style="margin-top:10px"></div><p class="mut" id="modoTxt"></p>
 <div id="portales"></div>
 </section>
@@ -138,6 +141,8 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 <textarea id="avT" style="min-height:190px;margin-top:10px" aria-label="Mensaje de se busca"></textarea>
 <button class="red" id="avC" style="width:100%;margin-top:10px">Copiar mensaje</button>
 </section>
+
+</details>
 
 <section id="secFav" hidden><h2>Guardados</h2><div id="favs"></div></section>
 <section id="secHist" hidden><h2>Búsquedas anteriores</h2><div id="hist"></div></section>
@@ -157,6 +162,7 @@ dialog::backdrop{background:#000a}dialog form,dialog>div{padding:20px 16px 24px}
 <label for="cMarca">Marca</label><input id="cMarca" list="marcas" autocomplete="off"><datalist id="marcas"></datalist>
 <label for="cModelo">Modelo, como se busca en los anuncios</label><input id="cModelo" autocomplete="off" placeholder="Ej.: 900 o Supercinco">
 <div class="row"><div><label for="cVer">Versión o motor</label><input id="cVer" autocomplete="off" placeholder="Ej.: GTI 1.6"></div><div><label for="cAno">Años</label><input id="cAno" autocomplete="off" placeholder="Ej.: 1987"></div></div>
+<label for="cExc">Descartar anuncios que digan</label><input id="cExc" autocomplete="off" placeholder="Ej.: 900 II, NG">
 <label for="cNota">Otros datos: carrocería, código de motor, VIN</label><input id="cNota" autocomplete="off">
 <div class="row" style="margin-top:18px"><button type="button" class="line" id="cBorrar">Borrar</button><button type="button" class="line" id="cCerrar">Cancelar</button><button type="button" class="red" id="cGuardar">Guardar</button></div>
 </form></dialog>
@@ -273,11 +279,11 @@ const DIC=[
 ['moldura|embellecedor','moldura|friso|baguette|Zierleiste|modanatura|sierlijst|trim|list|pynteliste|pyntelist|lista|listwa|lišta|díszléc|ornament']
 ].map(([k,t])=>[k.split('|'),t.split('|')]);
 const MARCAS='Abarth,Alfa Romeo,Audi,Austin,Autobianchi,BMW,Citroën,Fiat,Ford,Honda,Jaguar,Lancia,Land Rover,Lotus,Mazda,Mercedes-Benz,MG,Mini,Mitsubishi,Nissan,Opel,Peugeot,Porsche,Renault,Rover,Saab,Seat,Simca,Skoda,Subaru,Talbot,Toyota,Triumph,Volkswagen,Volvo'.split(',');
-/* Solo para ordenar, no se muestra */
+/* Cambio aproximado, para ordenar y orientar */
 const TASA={EUR:1,GBP:1.15,CHF:1.05,SEK:.09,DKK:.134,NOK:.086,PLN:.235,CZK:.04,HUF:.0025,RON:.2,USD:.88};
 
 /* ---------- Estado ---------- */
-let coches=leer('coches',[{id:'a',marca:'Saab',modelo:'900',ver:'Turbo',ano:'1979-1993',nota:''}]);
+let coches=leer('coches',[{id:'a',marca:'Saab',modelo:'900',ver:'Turbo',ano:'1979-1993',nota:'',exc:'900 II, 900II, 900-2, NG'}]);
 let activo=leer('activo',coches[0]?.id), fuera=leer('fuera',[]), favs=leer('favs',[]), hist=leer('hist',[]), vistos=new Set(leer('vistos',[]));
 let cfg=leer('cfg',{}), fotos=[], id=null, anuncios=[], otras=[], ctrl=null, claude=null, limites={}, editando=null, corrida=0;
 const coche=()=>coches.find(c=>c.id===activo);
@@ -357,6 +363,42 @@ function pintarIdent(pausa){
 }
 $('terminos').addEventListener('input',e=>{const x=e.target.dataset.l;if(x&&id){id.terminos[x].t=e.target.value;pintarPortales()}});
 
+/* ---------- Buscador propio: lee los anuncios en el servidor ---------- */
+/* [código, nombre, país, idioma] */
+const FUENTES=[['dba','DBA','DK','da'],['guloggratis','GulogGratis','DK','da'],['tori','Tori','FI','fi'],['kleinanzeigen','Kleinanzeigen','DE','de'],['marktplaats','Marktplaats','NL','nl'],['2dehands','2dehands','BE','nl'],['lesanciennes','LesAnciennes','FR','fr'],['unedesauvee','Une de Sauvée','FR','fr'],['subito','Subito','IT','it'],['garageretro','Garage Retrò','IT','it'],['ochoa','Desguaces Ochoa','ES','es'],['olxpt','OLX Portugal','PT','pt'],['donedeal','DoneDeal','IE','en'],['olxpl','OLX Polonia','PL','pl'],['olxro','OLX Rumanía','RO','ro']];
+const EBAY=[['ES','es'],['FR','fr'],['DE','de'],['IT','it'],['GB','en'],['NL','nl'],['BE','fr'],['AT','de'],['CH','de'],['PL','pl'],['IE','en']];
+const LEIDOS=new Set(['DBA','GulogGratis','Tori','Kleinanzeigen','Marktplaats','2dehands / 2ememain','Subito','OLX Portugal','OLX Polonia','OLX Rumanía','DoneDeal']);
+let api=null;
+const apiLista=/^https?:$/.test(location.protocol)&&!window.claude?fetch('api/buscar?p=hola').then(r=>r.ok?r.json():null).then(j=>{if(j?.ok)api=j}).catch(()=>{}):Promise.resolve();
+const plano=t=>norm(t).replace(/ß/g,'ss').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ł/g,'l').replace(/đ/g,'d');
+const NOPIEZA=/hot ?wheels|matchbox|majorette|corgi|norev|solido|minichamps|ixo\b|\b1[:\/ ](?:8|12|18|24|32|36|43|64|72|76|87)\b|miniatur|maqueta|modellino|modelbil|modellauto|pienoismalli|prospek|prospectus|broch|folleto|katalog|catalog|autoesite|instruktionsbog|kasikirja|haynes|revue technique|poster\b|t-shirt|sleutelhanger|llavero|nyckelring/;
+const DEMANDA=/^(?:jeg |vi )?(?:soger|soges|sokes|soker|kobes|suche|gesucht|cerco|cercasi|recherche|cherche|gezocht|ostetaan|etsin|wanted|kupie|szukam|procuro|busco|compro|caut)\b/;
+const VACIAS=new Set('trasero trasera delantero delantera arriere avant posteriore anteriore traseiro traseira dianteiro rear front tylna tylny przednia zadni predni hatso elso spate fata de da di du la le el of the'.split(' '));
+const contiene=(t,w)=>w.length<=3?new RegExp('(^|[^a-z0-9])'+w+'([^a-z0-9]|$)').test(t):t.includes(w.slice(0,Math.max(4,w.length-2)));
+function clasificar(titulo,l){
+  const c=coche(),t=plano(titulo),pal=s=>plano(s).split(/[^a-z0-9]+/).filter(Boolean);
+  if(NOPIEZA.test(t)||DEMANDA.test(t))return null;
+  if((c.exc||'').split(',').map(x=>plano(x).trim()).filter(Boolean).some(x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[^a-z0-9]+/g,'[^a-z0-9]*')+'([^a-z0-9]|$)').test(t)))return null;
+  const junto=t.replace(/[^a-z0-9]/g,'');
+  if(id.referencias.some(r=>{const x=plano(r.ref).replace(/[^a-z0-9]/g,'');return x.length>4&&junto.includes(x)}))return'confirmada';
+  const marca=pal(c.marca).some(w=>contiene(t,w))||(/volkswagen/i.test(c.marca)&&/\bvw\b/.test(t));
+  const modelo=pal(c.modelo).every(w=>new RegExp('(^|[^a-z0-9])'+w+(/\d$/.test(w)?'(?![0-9])':'')).test(t));
+  if(!modelo||(!marca&&/^\d+$/.test(c.modelo.trim())&&c.modelo.trim().length>2&&/00$/.test(c.modelo.trim())))return null;
+  const x=id.terminos[l]||{},nom=[x.t,...(x.alt||[])].filter(Boolean);
+  const pieza=nom.some(n=>{const w=pal(n).filter(y=>y.length>2&&!VACIAS.has(y)&&!pal(c.marca+' '+c.modelo).includes(y));return w.length&&contiene(t,w[0])});
+  return pieza?'probable':'dudosa';
+}
+const MOT={confirmada:'El anuncio lleva tu referencia.',probable:'Nombra tu pieza y tu modelo.',dudosa:'Nombra tu coche, pero no la pieza.'};
+async function leerSitio([p,n,pais,l],signal){
+  const una=async q=>{const r=await fetch('api/buscar?p='+p+'&q='+encodeURIComponent(q),{signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'no responde');
+    const v=(j.items||[]).map(x=>({...x,pais:x.pais||pais,portal:n,ebay:'1',compat:clasificar(x.titulo,l)})).filter(x=>x.compat);
+    anadir(v.map(x=>({...x,motivo:MOT[x.compat]+(x.nota?' '+x.nota[0].toUpperCase()+x.nota.slice(1)+'.':'')})),[],n);return v.filter(x=>x.compat!=='dudosa').length};
+  let k=0;
+  if(id.referencias[0])k+=await una(id.referencias[0].ref);
+  if(id.terminos[l]?.t)k+=await una(frase(l,'pieza'));
+  if(k<4)await una(nombre(coche()));
+}
+
 /* ---------- Portales ---------- */
 const MODOS={
 pieza:['La pieza','Coche y nombre de la pieza.'],
@@ -372,10 +414,10 @@ function pintarModos(){const hay=!!id.referencias[0];if(modo==='ref'&&!hay)modo=
   $('modos').innerHTML=Object.entries(MODOS).filter(([k])=>k!=='ref'||hay).map(([k,[n]])=>`<button class="chip" data-modo="${k}" aria-pressed="${k===modo}">${n}</button>`).join('');$('modoTxt').textContent=MODOS[modo][1]}
 $('modos').onclick=e=>{const m=e.target.dataset.modo;if(m){modo=m;pintarPortales()}};
 function pintarPortales(){
-  if(!id||!coche())return; $('secPort').hidden=$('secDir').hidden=$('secAv').hidden=false;pintarModos();verGemini();
+  if(!id||!coche())return; $('mas').hidden=$('secPort').hidden=$('secDir').hidden=$('secAv').hidden=false;pintarModos();verGemini();
   const fila=(n,u,l,k,extra)=>{const s=frase(l);return`<div class="portal${vistos.has(k+s)?' visto':''}"><div><b>${esc(n)}</b><small>${esc(s)}${extra||''}</small></div><a class="ir" target="_blank" rel="noopener" data-k="${esc(k+s)}" href="${esc(u(s))}" aria-label="Abrir ${esc(n)}">Abrir</a></div>`};
   let h='',ult='';
-  for(const[p,n,u,t]of PORTALES){if(fuera.includes(p))continue;const[pn,l]=PAISES[p];if(p!==ult){h+=`<div class="pais">${pn}</div>`;ult=p}h+=fila(n,u,l,n,t==='G'?' · a través de Google':'')}
+  for(const[p,n,u,t]of PORTALES){if(fuera.includes(p)||(api&&LEIDOS.has(n))||(api?.ebay&&n.startsWith('eBay')))continue;const[pn,l]=PAISES[p];if(p!==ult){h+=`<div class="pais">${pn}</div>`;ult=p}h+=fila(n,u,l,n,t==='G'?' · a través de Google':'')}
   h+='<div class="pais">Toda Europa</div>'+GENERALES.map(([n,u,l])=>fila(n,u,l,n,n.startsWith('Ovoko')?' · a través de Google':'')).join('');
   $('portales').innerHTML=h;pintarDir();pintarAviso();
 }
@@ -530,8 +572,10 @@ function anadir(items,fuentes,zona){
     anuncios.push({k,url:u,titulo:String(x.titulo),es:String(x.titulo_es||''),precio:Number.isFinite(pr)?pr:null,moneda:/^[A-Z]{3}$/.test(x.moneda)?x.moneda:'EUR',pais:String(x.pais||'').toUpperCase().slice(0,2).replace('UK','GB'),portal:String(x.portal||new URL(u).hostname),vendedor:['particular','profesional'].includes(x.vendedor)?x.vendedor:'',listado:x.tipo==='listado',compat:['confirmada','probable','dudosa'].includes(x.compat)?x.compat:'dudosa',motivo:String(x.motivo||''),visto:!!x.ebay||fs.has(clave(u)),img:x.ebay?https(x.img):'',zona})}
   for(const f of fuentes)if(!otras.some(o=>o.url===f.url))otras.push(f);
 }
-const dinero=a=>{if(a.precio==null)return'Sin precio';try{return new Intl.NumberFormat('es-ES',{style:'currency',currency:a.moneda,maximumFractionDigits:a.precio%1?2:0}).format(a.precio)}catch{return a.precio+' '+a.moneda}};
-const tarjeta=(a,f)=>`<article class="anuncio">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy">`:''}<div class="cab"><h3>${esc(a.es||a.titulo)}</h3><span class="precio">${esc(dinero(a))}</span></div>
+const fmt=(n,m)=>{try{return new Intl.NumberFormat('es-ES',{style:'currency',currency:m,maximumFractionDigits:n%1?2:0}).format(n)}catch{return n+' '+m}};
+const dinero=a=>a.precio==null?'Sin precio':fmt(a.precio,a.moneda);
+const enEuros=a=>a.precio!=null&&a.moneda!=='EUR'&&TASA[a.moneda]?'unos '+fmt(Math.round(a.precio*TASA[a.moneda]),'EUR'):'';
+const tarjeta=(a,f)=>`<article class="anuncio">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<div class="cab"><h3>${esc(a.es||a.titulo)}</h3><span class="precio">${esc(dinero(a))}${enEuros(a)?`<small>${esc(enEuros(a))}</small>`:''}</span></div>
 ${a.es&&a.es!==a.titulo?`<p class="mut">${esc(a.titulo)}</p>`:''}<p class="mut">${esc([PAISES[a.pais]?.[0]||a.pais,a.portal,a.vendedor,a.listado?'página con varios anuncios':''].filter(Boolean).join(' · '))}</p>
 <p><span class="compat ${a.compat}">Compatibilidad ${a.compat}.</span> ${esc(a.motivo)}</p>${a.visto?'':'<p class="mut">Enlace sin confirmar: puede no abrir.</p>'}
 <div class="acc"><a href="${esc(a.url)}" target="_blank" rel="noopener">Ver anuncio</a><button data-m="${esc(a.k)}">Mensaje</button><button class="line" data-f="${esc(a.k)}">${favs.some(x=>x.k===a.k)?'Quitar':'Guardar'}</button></div></article>`;
@@ -539,7 +583,9 @@ function pintarAnuncios(fin){
   const o={confirmada:0,probable:1,dudosa:2}, v=$('vend').value, eur=a=>a.precio==null?1e9:a.precio*(TASA[a.moneda]||1);
   const l=anuncios.filter(a=>!v||a.vendedor===v).sort((a,b)=>$('orden').value==='p'?eur(a)-eur(b):o[a.compat]-o[b.compat]||eur(a)-eur(b));
   $('filtros').hidden=!anuncios.length;
-  $('anuncios').innerHTML=l.map(tarjeta).join('')||(anuncios.length?'<p>Ninguno con ese filtro.</p>':fin?'<p>No he encontrado anuncios sueltos. Prueba los portales de abajo: muchos no dejan que se lean desde fuera.</p>':'');
+  const sep=!!api,A=sep?l.filter(a=>a.compat!=='dudosa'):l,B=sep?l.filter(a=>a.compat==='dudosa'):[];
+  $('anuncios').innerHTML=A.slice(0,80).map(tarjeta).join('')||(!fin?'':v&&anuncios.length?'<p>Ninguno con ese filtro.</p>':'<p>Ahora mismo no hay anuncios de esta pieza en los sitios consultados. Mira abajo las otras piezas de tu coche, o guarda la búsqueda y repítela otro día.</p>');
+  $('detMas').hidden=!B.length;$('sumMas').textContent=`Otras piezas y coches: ${B.length}`;$('anuncios2').innerHTML=B.slice(0,80).map(tarjeta).join('');
   const ks=new Set(anuncios.map(a=>clave(a.url))), ot=otras.filter(f=>!ks.has(clave(f.url)));
   $('otras').hidden=!ot.length;$('otrasL').innerHTML=ot.map(f=>`<p><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title||f.url)}</a></p>`).join('');
 }
@@ -559,14 +605,15 @@ async function buscarAnuncios(){
   const yo=++corrida;ctrl?.abort();ctrl=new AbortController;const signal=ctrl.signal;
   anuncios=[];otras=[];
   const zs=[];
-  if(!claude&&cfg.eUrl)zs.push({n:'eBay',f:()=>buscarEbay(signal)});
-  if(hayIA())for(const z of ZONAS)if(!z.c||z.c.some(p=>!fuera.includes(p)))zs.push({n:z.n,f:async()=>{const r=await pedir(promptZona(z),{web:true,signal});let j;try{j=sacarJSON(r.t)}catch(e){if(!r.f.length)throw e;j=[]}if(yo===corrida)anadir(Array.isArray(j)?j:j.items||[],r.f,z.n)}});
+  if(api){for(const x of [...FUENTES,...(api.ebay?EBAY.map(([p,l])=>['ebay-'+p,'eBay '+PAISES[p][0],p,l]):[])])if(!fuera.includes(x[2]))zs.push({n:x[1],f:()=>leerSitio(x,signal)})}
+  else if(!claude&&cfg.eUrl)zs.push({n:'eBay',f:()=>buscarEbay(signal)});
+  if(!api&&hayIA())for(const z of ZONAS)if(!z.c||z.c.some(p=>!fuera.includes(p)))zs.push({n:z.n,f:async()=>{const r=await pedir(promptZona(z),{web:true,signal});let j;try{j=sacarJSON(r.t)}catch(e){if(!r.f.length)throw e;j=[]}if(yo===corrida)anadir(Array.isArray(j)?j:j.items||[],r.f,z.n)}});
   const c=coche();
   hist=[{coche:c.id,n:nombre(c),texto:$('texto').value.trim(),ref:$('ref').value.trim(),pieza:id.pieza,id,fecha:Date.now()},...hist.filter(h=>!(h.coche===c.id&&h.pieza===id.pieza))].slice(0,10);guardar('hist',hist);pintarHist();
-  if(!zs.length){$('secRes').hidden=true;$('estado').textContent='Listo. Usa la app de Gemini o abre los portales.';$('secGem').scrollIntoView({behavior:'smooth'});return}
+  if(!zs.length){$('secRes').hidden=true;$('estado').textContent='El buscador de anuncios no está activado en esta dirección. Mientras tanto, usa la app de Gemini o los portales.';$('mas').open=true;$('secGem').scrollIntoView({behavior:'smooth'});return}
   $('secRes').hidden=false;$('parar').hidden=false;$('otras').hidden=true;$('buscar').disabled=true;
   zs.forEach(z=>z.e='en espera');
-  const pinta=()=>{if(yo!==corrida)return;$('zonas').innerHTML=zs.map(z=>`<div class="zona ${z.c||''}"><b>${esc(z.n)}</b><span>${esc(z.e)}</span></div>`).join('');pintarAnuncios(zs.every(z=>z.fin))};
+  const pinta=()=>{if(yo!==corrida)return;$('zonas').innerHTML=zs.map(z=>`<div class="zona ${z.c||''}"><b>${esc(z.n)}</b><span>${esc(z.e)}</span></div>`).join('');const h=zs.filter(z=>z.fin).length,m=zs.filter(z=>z.c==='mal').length,a=anuncios.filter(x=>x.compat!=='dudosa').length;$('resumen').textContent=(h<zs.length?`Buscando: ${h} de ${zs.length} sitios. `:`${zs.length-m} sitios consultados${m?`, ${m} sin respuesta`:''}. `)+(a===1?'1 anuncio de tu pieza.':a+' anuncios de tu pieza.');pintarAnuncios(h===zs.length)};
   pinta();$('secRes').scrollIntoView({behavior:'smooth'});$('estado').textContent='';
   const cola=[...zs];
   const obrero=async()=>{let z;while((z=cola.shift())){
@@ -575,7 +622,7 @@ async function buscarAnuncios(){
     try{await z.f();const k=anuncios.filter(a=>a.zona===z.n).length;z.e=k?k+(k===1?' resultado':' resultados'):'nada encontrado';z.c=''}
     catch(e){z.e=errorTxt(e);z.c='mal';if(e?.code==='rate_limited'||e?.code==='not_granted'||e?.code==='sin_web'){if(e.code==='sin_web')$('estado').textContent='La búsqueda automática no está disponible con esta clave ahora mismo. Usa la app de Gemini o los portales.';for(const r of cola.splice(0)){r.e='sin buscar';r.fin=1}}}
     z.fin=1;pinta()}};
-  await Promise.all([obrero(),obrero()]);
+  await Promise.all(Array.from({length:api?6:2},obrero));
   if(yo===corrida){$('parar').hidden=true;$('buscar').disabled=false}
 }
 $('parar').onclick=()=>{ctrl?.abort();$('parar').hidden=true;$('buscar').disabled=false};
@@ -587,12 +634,12 @@ $('buscar').onclick=async()=>{
   if(!coche()){abrirCoche();return}
   if(!texto&&!ref&&!fotos.length){est.textContent='Escribe qué pieza buscas, pon una referencia o añade una foto.';$('texto').focus();return}
   if(!abiertos().length){est.textContent='Elige al menos un país.';return}
-  $('buscar').disabled=true;$('secRes').hidden=true;est.textContent='Preparando…';await lista;
+  $('buscar').disabled=true;$('secRes').hidden=true;est.textContent='Preparando…';await lista;await apiLista;
   try{
     if(hayIA()){est.textContent=fotos.length?'Mirando la foto…':'Traduciendo la pieza a cada idioma…';
       try{id=await identificar(texto,ref,fotos.map(f=>f.b))}
       catch(e){if(!texto&&!ref)throw e;id=sinIA(texto,ref);id.aviso='La IA no ha respondido ('+errorTxt(e)+'). '+id.aviso}
-    }else{if(!texto&&!ref){verGemini();$('secGem').scrollIntoView({behavior:'smooth'});throw Error('Sin clave no puedo leer la foto aquí. Usa la app de Gemini, abajo, o escribe qué pieza es.')}id=sinIA(texto,ref)}
+    }else{if(!texto&&!ref){verGemini();$('mas').open=true;$('secGem').scrollIntoView({behavior:'smooth'});throw Error('Sin clave no puedo leer la foto aquí. Usa la app de Gemini, abajo, o escribe qué pieza es.')}id=sinIA(texto,ref)}
     est.textContent='';pintarIdent(fotos.length>0);pintarPortales();
     if(fotos.length){$('buscar').disabled=false;est.textContent='Comprueba que he reconocido bien la pieza.';$('ident').scrollIntoView({behavior:'smooth'})}else await buscarAnuncios();
   }catch(e){est.textContent=errorTxt(e)}
@@ -632,15 +679,15 @@ function pintarGaraje(){
   const u=fotoOk(c?.foto);$('mFoto0').hidden=!u;if(u){$('mFoto0').src=u;$('mFoto0').alt='Foto de '+nombre(c)}else $('mFoto0').removeAttribute('src');
   $('garaje').innerHTML=coches.map(x=>`<button class="chip" data-c="${esc(x.id)}" aria-pressed="${x.id===activo}">${fotoOk(x.foto)?`<img src="${x.foto}" alt="">`:''}${esc([x.marca,x.modelo,x.ver].filter(Boolean).join(' '))}</button>`).join('')+'<button class="chip line" data-c="">Añadir coche</button>';
 }
-function abrirCoche(c){editando=c||null;$('dcT').textContent=c?'Editar vehículo':'Nuevo vehículo';$('cMarca').value=c?.marca||'';$('cModelo').value=c?.modelo||'';$('cVer').value=c?.ver||'';$('cAno').value=c?.ano||'';$('cNota').value=c?.nota||'';$('cBorrar').hidden=!c;fotoCoche=c?.foto||'';$('cEst').textContent='';pintarPrev();$('dCoche').showModal()}
-const limpiar=()=>{corrida++;ctrl?.abort();id=null;anuncios=[];$('ident').hidden=$('secGem').hidden=$('secRes').hidden=$('secPort').hidden=$('secDir').hidden=$('secAv').hidden=true;modo='pieza';$('buscar').disabled=false;$('estado').textContent=''};
+function abrirCoche(c){editando=c||null;$('dcT').textContent=c?'Editar vehículo':'Nuevo vehículo';$('cMarca').value=c?.marca||'';$('cModelo').value=c?.modelo||'';$('cVer').value=c?.ver||'';$('cAno').value=c?.ano||'';$('cNota').value=c?.nota||'';$('cExc').value=c?.exc||'';$('cBorrar').hidden=!c;fotoCoche=c?.foto||'';$('cEst').textContent='';pintarPrev();$('dCoche').showModal()}
+const limpiar=()=>{corrida++;ctrl?.abort();id=null;anuncios=[];$('ident').hidden=$('mas').hidden=$('secGem').hidden=$('secRes').hidden=$('secPort').hidden=$('secDir').hidden=$('secAv').hidden=true;modo='pieza';$('buscar').disabled=false;$('estado').textContent=''};
 $('cCam').onclick=()=>$('cfCam').click();$('cGal').onclick=()=>$('cfGal').click();$('cQuitar').onclick=()=>{fotoCoche='';pintarPrev()};
 $('cfCam').onchange=$('cfGal').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{fotoCoche='data:image/jpeg;base64,'+await b64(await reducir(f,900,.75));$('cEst').textContent='';pintarPrev()}catch{$('cEst').textContent='No puedo abrir esa foto. Prueba con JPG o PNG.'}};
 $('garaje').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(!b.dataset.c)return abrirCoche();if(b.dataset.c!==activo){activo=b.dataset.c;guardar('activo',activo);limpiar();pintarGaraje()}};
 $('matricula').onclick=()=>abrirCoche(coche());
 $('cCerrar').onclick=()=>$('dCoche').close();
 $('cGuardar').onclick=()=>{const v=k=>$(k).value.trim();if(!v('cMarca')||!v('cModelo')){(v('cMarca')?$('cModelo'):$('cMarca')).focus();return}
-  const d={marca:v('cMarca'),modelo:v('cModelo'),ver:v('cVer'),ano:v('cAno'),nota:v('cNota'),foto:fotoCoche};
+  const d={marca:v('cMarca'),modelo:v('cModelo'),ver:v('cVer'),ano:v('cAno'),nota:v('cNota'),exc:v('cExc'),foto:fotoCoche};
   const nuevos=editando?coches.map(c=>c===editando?{...c,...d}:c):[...coches,{...d,id:'c'+Date.now()}];
   if(!guardar('coches',nuevos)&&d.foto&&d.foto!==editando?.foto){$('cEst').textContent='No queda sitio para esta foto en el móvil. Quita la de otro coche, o guarda este sin foto.';guardar('coches',coches);$('cEst').scrollIntoView();return}
   coches=nuevos;if(!editando)activo=coches.at(-1).id;
