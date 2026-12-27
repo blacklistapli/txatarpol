@@ -124,9 +124,9 @@ const PORTALES = {
   dba: mercado('dba.dk'), tori: mercado('tori.fi'),
   guloggratis: { u: q => `https://www.guloggratis.dk/kategori/q-${mas(q)}`, f: jsonld },
   kleinanzeigen: { u: q => `https://www.kleinanzeigen.de/s-autoteile-reifen/${slug(q)}/k0c223`, f: kleinanzeigen },
-  marktplaats: { u: q => `https://www.marktplaats.nl/q/${mas(q)}/`, f: adevinta('https://www.marktplaats.nl') },
-  '2dehands': { u: q => `https://www.2dehands.be/q/${mas(q)}/`, f: adevinta('https://www.2dehands.be') },
-  subito: { u: q => `https://www.subito.it/annunci-italia/vendita/usato/?q=${mas(q)}`, f: subito },
+  marktplaats: { u: q => `https://www.marktplaats.nl/l/auto-onderdelen/q/${mas(q)}/`, f: adevinta('https://www.marktplaats.nl') },
+  '2dehands': { u: q => `https://www.2dehands.be/l/auto-onderdelen/q/${mas(q)}/`, f: adevinta('https://www.2dehands.be') },
+  subito: { u: q => `https://www.subito.it/annunci-italia/vendita/accessori-auto/?q=${mas(q)}`, f: subito },
   // OLX Polonia permite su API; Portugal y Rumanía solo la página pública
   olxpl: { u: q => `https://www.olx.pl/api/v1/offers/?offset=0&limit=40&query=${encodeURIComponent(q)}`, f: olx },
   olxpt: { u: q => `https://www.olx.pt/ads/q-${slug(q)}/`, f: olxHtml },
@@ -135,7 +135,7 @@ const PORTALES = {
   lesanciennes: { u: q => `https://www.lesanciennes.com/annonces/pieces-voiture/${slug(q)}/`, f: lesanciennes },
   unedesauvee: tienda('www.unedesauvee.com'), garageretro: tienda('www.garageretroricambi.com'), ochoa: tienda('desguacesochoa.com'),
   // Su buscador casa la frase exacta: se le pide la pieza suelta y el modelo, y la app cruza los dos
-  martorell: { u: q => [1, 2].map(n => `https://recambiosclasicos.com/wp-json/wc/store/v1/products?per_page=100&page=${n}&search=${encodeURIComponent(q)}`), f: t => woo(t).map(x => ({ ...x, nota: ['precio sin IVA', x.nota].filter(Boolean).join(', ') })), dia: true },
+  martorell: { u: q => [1, 2].map(n => `https://recambiosclasicos.com/wp-json/wc/store/v1/products?per_page=100&page=${n}&search=${encodeURIComponent(q)}`), f: t => woo(t).map(x => ({ ...x, titulo: x.ref && x.titulo.startsWith(x.ref) ? x.titulo.slice(x.ref.length).trim() || x.titulo : x.titulo, ref: '', nota: ['precio sin IVA', x.nota].filter(Boolean).join(', ') })), dia: true },
   teilemarkt: { u: q => `https://klassik-teilemarkt.de/parts/search?q=${mas(q)}`, f: teilemarkt },
   autostock: { u: q => `https://www.ricambiautostock.it/ricambi?q=${mas(q)}`, f: autostock },
   sskr: { u: q => `https://saabklubben-reservdelar.se/search/?q=${mas(q)}`, f: sskr },
