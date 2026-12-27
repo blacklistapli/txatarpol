@@ -115,6 +115,42 @@ function autostock(h) {
     return k('name') ? { titulo: k('name'), precio: eu(k('price')), moneda: 'EUR', url: 'https://www.ricambiautostock.it' + a.split('"')[0], img: i && 'https://www.ricambiautostock.it' + limpio(i[1]).replace('-thumb.', '-catalog.'), ref: k('code'), ctx: k('brand') + ' ' + k('meta'), vendedor: 'profesional', estado: /NOS/.test(k('badges')) ? 'nos' : '' } : null;
   }).filter(Boolean);
 }
+// eSaabParts: catálogo por modelo, con número original y años. El precio no viene en la página
+const ESM = { 1: 'Saab 900 classic', 2: 'Saab 9000', 3: 'Saab 9-5', 4: 'Saab 9-3', 5: 'Saab 9-3', 6: 'Saab 9-5', 10: 'Saab 900 II' };
+const ESN = { 1: 'C900', 2: '9000', 3: '9-5OG', 4: '9-3OG', 5: '9-3NG', 6: '9-5NG', 10: '900NG' };
+function esaab(h, url) {
+  const m = new URL(url).searchParams.get('modelfilter');
+  return h.split('<tr').slice(1).map(a => {
+    const t = a.match(/class="esp-search-title"[^>]*>([\s\S]*?)<\/span>/), u = a.match(/href="(\/saab\/parts\/([^"]+))"/), i = a.match(/<img src="(\/static\/images\/parts\/[^"]+)"/);
+    if (!t || !u) return null;
+    const an = [...limpio(a).matchAll(new RegExp(ESN[m] + '\\s+(\\d{4})\\s?[-–]\\s?(\\d{4})', 'g'))].flatMap(x => [+x[1], +x[2]]);
+    return { titulo: limpio(t[1]), precio: null, moneda: 'USD', url: 'https://www.esaabparts.com' + u[1], img: i && 'https://www.esaabparts.com' + i[1], ref: u[2], ctx: ESM[m], vendedor: 'profesional', estado: 'nuevo', nota: (an.length ? `Para ${Math.min(...an)}-${Math.max(...an)} según su catálogo. ` : '') + 'Mira precio y stock en su web' };
+  }).filter(Boolean);
+}
+// Ficha de un número: a qué modelos y años corresponde y qué números sustituye
+function esaabref(h, url) {
+  const t = (h.match(/<title>\s*\[([^\]]+)\]\s*(?:SAAB)?\s*([\s\S]*?)(?: - Saab Parts[^<]*)?<\/title>/i) || []), x = limpio(h.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' '));
+  if (!t[1]) return [];
+  const f = x.slice(Math.max(0, x.indexOf('Section Model Years'))), va = {};
+  if (x.includes('Section Model Years')) for (const m of f.matchAll(/(C900|900NG|9000|9-[2-7][A-Z]*)(?: \(\d+\))?\s+((?:19|20)\d\d)\s?[-–]\s?((?:19|20)\d\d)/g)) { const v = va[m[1]] || [9999, 0]; va[m[1]] = [Math.min(v[0], +m[2]), Math.max(v[1], +m[3])]; }
+  const sp = x.match(/Superseded Part Numbers((?:[\s,]+\d{6,8})+)/);
+  return [{ titulo: limpio(t[2]), precio: null, moneda: 'USD', url: 'https://www.esaabparts.com/saab/parts/' + t[1], ref: t[1], vale: va, sustituye: sp ? sp[1].match(/\d{6,8}/g) : [] }];
+}
+function opencart(h) {
+  return h.split(/class="[^"]*product-layout[^"]*"/).slice(1).map(a => {
+    const t = a.match(/<h4>\s*<a href="([^"?]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/), i = a.match(/<img src="([^"]+)"/), p = a.match(/€\s?([\d.,]+)/);
+    return t ? { titulo: limpio(t[2]), precio: p && eu(p[1]), moneda: 'EUR', url: t[1], img: i && encodeURI(limpio(i[1])), ctx: 'Saab', vendedor: 'profesional', estado: 'nuevo' } : null;
+  }).filter(Boolean);
+}
+function fcp(h, url) {
+  const [mk, md] = decodeURI(new URL(url).pathname).split('/').filter(Boolean);
+  return h.split(/<div class="[^"]*\bhit"/).slice(1).map(a => {
+    const c = ' ' + a.slice(0, 5000), t = attr(c, 'data-name'), u = c.match(/href="(\/products\/[^"]+)"/), i = c.match(/<img[^>]*src="(https:\/\/www\.fcpeuro\.com\/public\/assets[^"]+)"/);
+    return t && u ? { titulo: t, precio: num(attr(c, 'data-price')), moneda: 'USD', url: 'https://www.fcpeuro.com' + u[1], img: i && limpio(i[1]), ref: '', ctx: mk.replace('-parts', '').replace('~', '-') + ' ' + md.replace(/-/g, ' ').replace(/~/g, '-'), vendedor: 'profesional', estado: 'nuevo', nota: 'mira los años en su web' } : null;
+  }).filter(Boolean);
+}
+const shopify = (d, ctx, estado) => ({ u: q => `https://${d}/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`, f: t => eparts(t).map(x => ({ ...x, url: x.url.replace('https://epartsland.com', 'https://' + d), ctx, estado })) });
+const FCPM = { saab: 'Saab', volvo: 'Volvo', bmw: 'BMW', audi: 'Audi', porsche: 'Porsche', volkswagen: 'Volkswagen', 'mercedes-benz': 'Mercedes~Benz' };
 const AZ = 'https://a-zperformance.com/categories/';
 const FORD = { fiesta: ['c45/Fiesta_Mk1_Parts', 'c46/Fiesta_Mk2_Parts'], escort: ['c41/a', 'c42/a', 'c43/a', 'c44/a'], capri: ['c34/a', 'c35/a', 'c36/a'], cortina: ['c37/a', 'c38/a', 'c39/a', 'c40/a'], granada: ['c51/a', 'c52/a', 'c53/a'], sierra: ['c55/a'], orion: ['c125/a'], transit: ['c48/a', 'c49/a', 'c50/a'] };
 
@@ -143,6 +179,13 @@ const PORTALES = {
   sskrcat: { u: q => /^[\w-]+(\/[\w-]+)*$/.test(q) ? `https://saabklubben-reservdelar.se/${q}/` : [], f: sskr, dia: true, mas: (h, q) => [...new Set([...h.matchAll(/href="\/([\w\/-]+)\/"/g)].map(m => m[1]).filter(x => x.startsWith(q + '/') && x.split('/').length === q.split('/').length + 1))].slice(0, 30) },
   // A-Z Performance no tiene buscador: se leen sus secciones y se filtra en la app
   azp: { u: () => ['saab-900-classic-_-carlsson/saab-900-carlsson-_-airflow-3485', 'saab-900-classic-_-carlsson/saab-900-classic-engine-bay-3516', 'saab-900-classic-_-carlsson/saab-900-classic-engine-components-3488', 'saab-900-classic-_-carlsson/saab-900-classic-ignition-electrical-3487', 'saab-900-classic-_-carlsson/saab-900-classic-powerflex-3486', 'saab-engine-parts/saab-900-classic-3255', 'saab-intercoolers-cooling-heating/saab-900-classic-coolers-124', 'saab-body-parts-3504', 'saab-elektrical-188', 'saab-ignition-14', 'saab-gaskets-bolts-1067', 'saab-oem-brakes-57', 'saab-valves-sensors-76'].map(x => AZ + x + '.html'), f: azp, dia: true },
+  esaab: { u: q => { const m = q.match(/^(\d{1,2})\|(.+)$/); return m && ESM[m[1]] ? `https://www.esaabparts.com/search.php?textfilter=${mas(m[2])}&modelfilter=${m[1]}` : []; }, f: esaab, dia: true },
+  esaabref: { u: q => /^\d{5,8}$/.test(q) ? `https://www.esaabparts.com/saab/parts/${q}` : [], f: esaabref, dia: true },
+  saabclassic: { u: q => `https://saabparts.shop/index.php?route=product/search&limit=100&search=${mas(q)}`, f: opencart },
+  partsforsaabs: { u: q => `https://www.partsforsaabs.com/wp-json/wc/store/v1/products?per_page=100&search=${encodeURIComponent(q)}`, f: t => { const j = JSON.parse(t); return woo(t).map((x, i) => ({ ...x, titulo: x.titulo.replace(/[′’']/g, ''), ref: '', ctx: 'Saab ' + limpio((j[i].categories || []).map(c => c.name).join(' ')), estado: 'nuevo' })); } },
+  genuinesaab: shopify('shop.genuinesaab.com', 'Saab', 'nuevo'),
+  // FCP Euro no deja leer su buscador, pero sí las secciones de cada modelo
+  fcp: { u: q => { const [mk, md] = q.toLowerCase().split('|'); return FCPM[mk] && md ? ['Engine', 'Exhaust', 'Exterior-Body', 'Interior-Body', 'Brake', 'Steering', 'Suspension', 'Cooling-System', 'Clutch-and-Flywheel', 'Fuel-System', 'Air-Intake', 'Transmission'].map(c => `https://www.fcpeuro.com/${FCPM[mk]}-parts/${encodeURIComponent(md.replace(/-/g, '~').replace(/\s+/g, '-').replace(/(^|[-~])([a-z])/g, (_, a, b) => a + b.toUpperCase())).replace(/%7E/g, '~')}/${c}/`) : []; }, f: fcp, dia: true },
   epartsland: { u: q => `https://epartsland.com/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`, f: eparts },
   partsshack: { u: q => (FORD[Object.keys(FORD).find(k => q.toLowerCase().includes(k))] || []).map(x => `https://www.classicpartsshack.co.uk/store/${x}.html`), f: weebly, dia: true },
 };
