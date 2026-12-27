@@ -44,6 +44,8 @@ header h1{font:400 28px/1 "Alfa Slab One",Rockwell,Georgia,serif;display:flex;al
 .plate span{padding:14px 16px;align-self:center}
 .plate b{display:block;font:700 clamp(30px,9.5vw,54px)/.95 "Barlow Condensed",Barlow,sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
 .plate small{font-size:15px;color:#444;font-weight:500}
+.cochefoto{display:block;width:100%;height:min(52vw,300px);object-fit:cover;border-radius:12px;margin-top:14px}
+.chip img{width:32px;height:32px;border-radius:50%;object-fit:cover;vertical-align:middle;margin:-4px 8px -4px -6px}
 .chip{white-space:nowrap;border-radius:22px}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .fotos{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.fotos div{position:relative}.fotos img{width:88px;height:88px;object-fit:cover;border-radius:10px;display:block}
 .fotos button{position:absolute;right:-4px;top:-4px;min-height:32px;width:32px;padding:0;border-radius:50%;background:var(--red);color:#2a0703}
@@ -53,6 +55,7 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 </style>
 <header><h1><svg viewBox="30 40 430 465" aria-hidden="true"><path d="M152 224h208l78 126-78 126H152L74 350z" fill="#f3efe2"></path><path d="M360 224l78 126-78 126H256V224z" fill="#d5cfbc"></path><circle cx="256" cy="356" r="72" fill="#10225c"></circle><path d="M256 284a72 72 0 0 1 0 144 88 88 0 0 0 0-144z" fill="#12308f"></path><path d="M150 188c4-88 26-136 62-136 20 0 26 14 44 14s24-14 44-14c36 0 58 48 62 136z" fill="#05070f"></path><path d="M150 168h212l2 38H148z" fill="#ff4b33"></path><path d="M44 208c0-14 44-10 104-10h216c60 0 104-4 104 10 0 24-84 42-212 42S44 232 44 208z" fill="#05070f"></path><path d="M372 404l70 76" stroke="#05070f" stroke-width="34" stroke-linecap="round"></path><circle cx="326" cy="354" r="70" fill="#9fd8ff"></circle><path d="M286 340a44 44 0 0 1 36-30" fill="none" stroke="#ffffff" stroke-width="13" stroke-linecap="round"></path><circle cx="326" cy="354" r="70" fill="none" stroke="#05070f" stroke-width="24"></circle></svg>Txatarpol</h1><button class="line" id="abrirAjustes">Ajustes</button></header>
 <main>
+<img id="mFoto0" class="cochefoto" alt="" hidden>
 <button class="plate" id="matricula" aria-label="Cambiar o editar vehículo"><i aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" id="estrellas"></svg></i><span><b id="mNombre">Elige coche</b><small id="mDatos">Toca para añadir tu vehículo</small></span></button>
 <div class="scroll" id="garaje"></div>
 
@@ -148,6 +151,9 @@ dialog::backdrop{background:#000a}dialog form,dialog>div{padding:20px 16px 24px}
 </style>
 <dialog id="dCoche"><form method="dialog" id="fCoche">
 <h2 style="margin:0" id="dcT">Vehículo</h2>
+<img id="cPrev" class="cochefoto" alt="Foto del vehículo" hidden>
+<div class="row" style="margin-top:12px"><button type="button" class="line" id="cCam">Hacer foto</button><button type="button" class="line" id="cGal">Elegir foto</button><button type="button" class="line" id="cQuitar" hidden>Quitar foto</button></div>
+<input type="file" id="cfCam" accept="image/*" capture="environment" hidden><input type="file" id="cfGal" accept="image/*" hidden><p class="mut" id="cEst" role="status"></p>
 <label for="cMarca">Marca</label><input id="cMarca" list="marcas" autocomplete="off"><datalist id="marcas"></datalist>
 <label for="cModelo">Modelo, como se busca en los anuncios</label><input id="cModelo" autocomplete="off" placeholder="Ej.: 900 o Supercinco">
 <div class="row"><div><label for="cVer">Versión o motor</label><input id="cVer" autocomplete="off" placeholder="Ej.: GTI 1.6"></div><div><label for="cAno">Años</label><input id="cAno" autocomplete="off" placeholder="Ej.: 1987"></div></div>
@@ -177,7 +183,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const mem={};
 const leer=(k,d)=>{try{const v=localStorage.getItem('txatarpol.'+k)??localStorage.getItem('piezak.'+k);return v?JSON.parse(v):d}catch{return k in mem?mem[k]:d}};
-const guardar=(k,v)=>{mem[k]=v;try{localStorage.setItem('txatarpol.'+k,JSON.stringify(v))}catch{}};
+const guardar=(k,v)=>{mem[k]=v;try{localStorage.setItem('txatarpol.'+k,JSON.stringify(v));return true}catch{return false}};
 const https=u=>{try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:''}catch{return''}};
 
 /* ---------- Datos ---------- */
@@ -618,19 +624,27 @@ $('msgX').onclick=()=>$('dMsg').close();
 $('msgC').onclick=async()=>{try{await navigator.clipboard.writeText($('msgT').value);$('msgC').textContent='Copiado'}catch{$('msgT').select();$('msgC').textContent='Selecciónalo y copia'}};
 
 /* ---------- Garaje ---------- */
+const fotoOk=u=>/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(u||'')?u:'';
+let fotoCoche='';
+function pintarPrev(){const u=fotoOk(fotoCoche);$('cPrev').hidden=$('cQuitar').hidden=!u;if(u)$('cPrev').src=u}
 function pintarGaraje(){
   const c=coche();$('mNombre').textContent=c?nombre(c):'Elige coche';$('mDatos').textContent=c?[c.ver,c.ano,c.nota].filter(Boolean).join(' · ')||'Toca para completar los datos':'Toca para añadir tu vehículo';
-  $('garaje').innerHTML=coches.map(x=>`<button class="chip" data-c="${esc(x.id)}" aria-pressed="${x.id===activo}">${esc([x.marca,x.modelo,x.ver].filter(Boolean).join(' '))}</button>`).join('')+'<button class="chip line" data-c="">Añadir coche</button>';
+  const u=fotoOk(c?.foto);$('mFoto0').hidden=!u;if(u){$('mFoto0').src=u;$('mFoto0').alt='Foto de '+nombre(c)}else $('mFoto0').removeAttribute('src');
+  $('garaje').innerHTML=coches.map(x=>`<button class="chip" data-c="${esc(x.id)}" aria-pressed="${x.id===activo}">${fotoOk(x.foto)?`<img src="${x.foto}" alt="">`:''}${esc([x.marca,x.modelo,x.ver].filter(Boolean).join(' '))}</button>`).join('')+'<button class="chip line" data-c="">Añadir coche</button>';
 }
-function abrirCoche(c){editando=c||null;$('dcT').textContent=c?'Editar vehículo':'Nuevo vehículo';$('cMarca').value=c?.marca||'';$('cModelo').value=c?.modelo||'';$('cVer').value=c?.ver||'';$('cAno').value=c?.ano||'';$('cNota').value=c?.nota||'';$('cBorrar').hidden=!c;$('dCoche').showModal()}
+function abrirCoche(c){editando=c||null;$('dcT').textContent=c?'Editar vehículo':'Nuevo vehículo';$('cMarca').value=c?.marca||'';$('cModelo').value=c?.modelo||'';$('cVer').value=c?.ver||'';$('cAno').value=c?.ano||'';$('cNota').value=c?.nota||'';$('cBorrar').hidden=!c;fotoCoche=c?.foto||'';$('cEst').textContent='';pintarPrev();$('dCoche').showModal()}
 const limpiar=()=>{corrida++;ctrl?.abort();id=null;anuncios=[];$('ident').hidden=$('secGem').hidden=$('secRes').hidden=$('secPort').hidden=$('secDir').hidden=$('secAv').hidden=true;modo='pieza';$('buscar').disabled=false;$('estado').textContent=''};
+$('cCam').onclick=()=>$('cfCam').click();$('cGal').onclick=()=>$('cfGal').click();$('cQuitar').onclick=()=>{fotoCoche='';pintarPrev()};
+$('cfCam').onchange=$('cfGal').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{fotoCoche='data:image/jpeg;base64,'+await b64(await reducir(f,900,.75));$('cEst').textContent='';pintarPrev()}catch{$('cEst').textContent='No puedo abrir esa foto. Prueba con JPG o PNG.'}};
 $('garaje').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(!b.dataset.c)return abrirCoche();if(b.dataset.c!==activo){activo=b.dataset.c;guardar('activo',activo);limpiar();pintarGaraje()}};
 $('matricula').onclick=()=>abrirCoche(coche());
 $('cCerrar').onclick=()=>$('dCoche').close();
 $('cGuardar').onclick=()=>{const v=k=>$(k).value.trim();if(!v('cMarca')||!v('cModelo')){(v('cMarca')?$('cModelo'):$('cMarca')).focus();return}
-  const d={marca:v('cMarca'),modelo:v('cModelo'),ver:v('cVer'),ano:v('cAno'),nota:v('cNota')};
-  if(editando)Object.assign(editando,d);else{d.id='c'+Date.now();coches.push(d);activo=d.id}
-  guardar('coches',coches);guardar('activo',activo);limpiar();pintarGaraje();$('dCoche').close()};
+  const d={marca:v('cMarca'),modelo:v('cModelo'),ver:v('cVer'),ano:v('cAno'),nota:v('cNota'),foto:fotoCoche};
+  const nuevos=editando?coches.map(c=>c===editando?{...c,...d}:c):[...coches,{...d,id:'c'+Date.now()}];
+  if(!guardar('coches',nuevos)&&d.foto&&d.foto!==editando?.foto){$('cEst').textContent='No queda sitio para esta foto en el móvil. Quita la de otro coche, o guarda este sin foto.';guardar('coches',coches);$('cEst').scrollIntoView();return}
+  coches=nuevos;if(!editando)activo=coches.at(-1).id;
+  guardar('activo',activo);limpiar();pintarGaraje();$('dCoche').close()};
 $('fCoche').onsubmit=e=>{e.preventDefault();$('cGuardar').click()};
 $('cBorrar').onclick=()=>{const b=$('cBorrar');if(b.dataset.s!=='1'){b.dataset.s='1';b.textContent='¿Seguro? Borrar';setTimeout(()=>{b.dataset.s='';b.textContent='Borrar'},3000);return}
   coches=coches.filter(c=>c!==editando);activo=coches[0]?.id;guardar('coches',coches);guardar('activo',activo||null);limpiar();pintarGaraje();$('dCoche').close()};
@@ -643,7 +657,7 @@ $('hist').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=
   limpiar();activo=h.coche;guardar('activo',activo);pintarGaraje();$('texto').value=h.texto;$('ref').value=h.ref;fotos=[];pintarFotos();borrador();id=JSON.parse(JSON.stringify(h.id));pintarIdent(true);$('seguir').textContent='Repetir la búsqueda';pintarPortales();$('ident').scrollIntoView({behavior:'smooth'})};
 function pintarFotos(){$('fotos').innerHTML=fotos.map((f,i)=>`<div><img src="${f.u}" alt="Foto ${i+1} de la pieza"><button data-i="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('')}
 $('fotos').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;URL.revokeObjectURL(fotos[i].u);fotos.splice(i,1);pintarFotos()};
-async function reducir(f){const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(Error()),'image/jpeg',.85))}
+async function reducir(f,max=1400,cal=.85){const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(Error()),'image/jpeg',cal))}
 const meter=async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){if(fotos.length>=3){$('estado').textContent='Máximo 3 fotos.';break}try{const b=await reducir(f);fotos.push({b,u:URL.createObjectURL(b)})}catch{$('estado').textContent='No puedo abrir esa foto. Prueba con JPG o PNG.'}}$('seguir').textContent='Es correcto, buscar anuncios';pintarFotos()};
 $('fCam').onchange=$('fGal').onchange=meter;$('bCam').onclick=()=>$('fCam').click();$('bGal').onclick=()=>$('fGal').click();
 const AJ={kGem:'gem',mFoto:'mFoto',mBus:'mBus',eUrl:'eUrl',eKey:'eKey'};
