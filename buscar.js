@@ -150,6 +150,81 @@ function fcp(h, url) {
   }).filter(Boolean);
 }
 const shopify = (d, ctx, estado) => ({ u: q => `https://${d}/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`, f: t => eparts(t).map(x => ({ ...x, url: x.url.replace('https://epartsland.com', 'https://' + d), ctx, estado })) });
+// Tiendas hechas con Wix: la lista de productos viene dentro de la página
+const wix = ctx => (h, url) => {
+  const i = h.indexOf('"productsWithMetaData"'); if (i < 0) throw new Error('formato');
+  const a = h.indexOf('{', i); let n = 0, q = false, e = false, k = a;
+  for (; k < h.length; k++) { const c = h[k]; if (q) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === '{') n++; else if (c === '}' && --n === 0) break; }
+  const base = new URL(url).origin;
+  return JSON.parse(h.slice(a, k + 1)).list.map(x => {
+    const t = limpio(x.name), m = t.match(/^(\d{6,8})(?:-\w+)?\s+(.+)/), f = x.media && x.media[0];
+    return { titulo: m ? m[2] : t, ref: m ? m[1] : '', precio: num(x.price), moneda: x.currency || 'GBP', url: base + '/product-page/' + x.urlPart, img: f && f.fullUrl, ctx: ctx(url), vendedor: 'profesional', estado: /used|second hand/i.test([x.ribbon, ...(x.additionalRibbons || []).map(y => y && y.name || y)].join(' ') + t) ? 'usado' : '', nota: x.isInStock ? '' : 'agotado' };
+  });
+};
+const SPS = { '900-classic': 'Saab 900 classic', '900-ng': 'Saab 900 II', 9000: 'Saab 9000', '9-5': 'Saab 9-5', '9-3-og': 'Saab 9-3', '9-3-ss': 'Saab 9-3', '99-1': 'Saab 99' };
+const clikeo = marca => (h, url) => h.split('<div class="clk-row">').slice(1).map(a => {
+  const t = a.match(/<h2>\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/), i = a.match(/<img src="(\/rbm_images[^"]+|\/[^"]+_tbn[^"]+)"/), p = a.match(/liste-produit-prix[\s\S]*?([$€£])?\s*(\d[\d ,.]*)\s*(€|&euro;)?/);
+  return t ? { titulo: limpio(t[2]), precio: p && eu(p[2]), moneda: p && p[1] === '$' ? 'USD' : p && p[1] === '£' ? 'GBP' : 'EUR', url: new URL(limpio(t[1]), new URL(url).origin + '/').href, img: i && new URL(i[1], url).href, ctx: marca, vendedor: 'profesional', estado: /\bused\b|occasion/i.test(t[2]) ? 'usado' : '', nota: /class="dispo"/.test(a) ? '' : 'mira si queda' } : null;
+}).filter(Boolean);
+
+// ---- Tiendas que añade el usuario: se comprueba robots.txt y se detecta el sistema ----
+const dns = require('dns').promises;
+const privada = ip => /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(ip) || /^(::1?$|f[cd]|fe[89ab]|::ffff:)/i.test(ip) || +ip.split('.')[0] >= 224;
+const UA = 'Mozilla/5.0 (compatible; Txatarpol/1.0; +https://github.com/blacklistapli/txatarpol)';
+async function pedir(url, json) {
+  for (let i = 0; i < 4; i++) {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || u.port || u.username || !/^(?=.{4,100}$)([a-z0-9-]+\.)+[a-z]{2,24}$/.test(u.hostname) || /(^|\.)(localhost|local|internal|lan|home|test)$/.test(u.hostname)) throw new Error('dirección no válida');
+    if ((await dns.lookup(u.hostname, { all: true })).some(x => privada(x.address))) throw new Error('dirección no válida');
+    const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html', ...(json ? { 'X-Requested-With': 'XMLHttpRequest' } : {}) } });
+    const l = r.status >= 300 && r.status < 400 && r.headers.get('location');
+    if (!l) return { r, url };
+    url = new URL(l, url).href;
+  }
+  throw new Error('demasiadas redirecciones');
+}
+// Reglas de robots.txt para este programa: gana la regla más larga
+const reglas = {};
+function permitido(txt, camino) {
+  const g = []; let act = null, cab = false;
+  for (const l of txt.split(/\r?\n/)) {
+    const m = l.replace(/#.*/, '').match(/^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i); if (!m) continue;
+    const k = m[1].toLowerCase();
+    if (k === 'user-agent') { if (!cab) { act = { a: [], r: [] }; g.push(act); } act.a.push(m[2].toLowerCase()); cab = true; } else { cab = false; if (act && (k === 'allow' || k === 'disallow') && m[2]) act.r.push([k === 'allow', m[2]]); }
+  }
+  const mio = g.filter(x => x.a.some(a => a.includes('txatarpol'))), rs = (mio.length ? mio : g.filter(x => x.a.includes('*'))).flatMap(x => x.r);
+  let mejor = [true, -1];
+  for (const [si, p] of rs) { const re = new RegExp('^' + p.replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\$(?!$)/g, '\\$')); if (re.test(camino) && (p.length > mejor[1] || (p.length === mejor[1] && si))) mejor = [si, p.length]; }
+  return mejor[0];
+}
+const SISTEMAS = {
+  shopify: { c: q => `/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`, f: (t, d) => { const j = JSON.parse(t); if (!j.resources) throw new Error('no'); return eparts(t).map(x => ({ ...x, moneda: '', url: x.url.replace('https://epartsland.com', d), estado: '' })); } },
+  woo: { c: q => `/wp-json/wc/store/v1/products?per_page=60&search=${encodeURIComponent(q)}`, f: t => { const j = JSON.parse(t); if (!Array.isArray(j)) throw new Error('no'); return woo(t).map((x, i) => ({ ...x, ctx: limpio((j[i].categories || []).map(c => c.name).join(' ')) })); } },
+  presta: { c: q => `/index.php?controller=search&s=${encodeURIComponent(q)}`, f: t => { const j = JSON.parse(t); if (!Array.isArray(j.products)) throw new Error('no'); return j.products.map(x => ({ titulo: limpio(x.name), precio: num(x.price_amount), moneda: 'EUR', url: x.url || x.link, img: x.cover && x.cover.bySize && x.cover.bySize.home_default && x.cover.bySize.home_default.url, ref: limpio(x.reference), vendedor: 'profesional' })); } },
+};
+async function robots(origen) {
+  const c = reglas[origen]; if (c && Date.now() - c.f < 36e5) return c.t;
+  const { r } = await pedir(origen + '/robots.txt'); let t = '';
+  if (r.status === 401 || r.status === 403 || r.status === 429 || r.status >= 500) t = 'User-agent: *\nDisallow: /'; else if (r.ok) { t = await r.text(); if (/^\s*</.test(t)) t = ''; }
+  reglas[origen] = { t, f: Date.now() }; return t;
+}
+async function leerTienda(d, tipo, q) {
+  const s = SISTEMAS[tipo], o = 'https://' + d, c = s.c(q);
+  if (!permitido(await robots(o), c)) throw Object.assign(new Error('sus normas no permiten leer su buscador'), { norma: 1 });
+  const { r, url } = await pedir(o + c, true); if (!r.ok) throw new Error('error ' + r.status);
+  if (new URL(url).hostname !== d && !permitido(await robots(new URL(url).origin), new URL(url).pathname + new URL(url).search)) throw Object.assign(new Error('sus normas no permiten leer su buscador'), { norma: 1 });
+  return s.f(await r.text(), new URL(url).origin);
+}
+async function probar(d) {
+  let r, url;
+  try { ({ r, url } = await pedir('https://' + d + '/')); } catch (e) { return { ok: false, motivo: /válida/.test(e.message) ? e.message : 'no responde' }; }
+  if (!r.ok) return { ok: false, motivo: [401, 403, 429, 503].includes(r.status) ? 'bloquea a los programas' : 'error ' + r.status };
+  const h = await r.text(), dom = new URL(url).hostname, nombre = limpio((h.match(/property="og:site_name"[^>]*content="([^"]+)"/) || h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]).slice(0, 60) || dom, lang = ((h.match(/<html[^>]*\slang="([a-z]{2})/i) || [])[1] || '').toLowerCase();
+  const pistas = [/cdn\.shopify|Shopify\.theme/.test(h) && 'shopify', /woocommerce/i.test(h) && 'woo', /prestashop/i.test(h) && 'presta'].filter(Boolean);
+  let norma = false;
+  for (const t of pistas) { try { const it = await leerTienda(dom, t, { shopify: 'a', woo: '', presta: 'a' }[t]); const mon = t === 'shopify' ? (h.match(/Shopify\.currency\s*=\s*\{"active":"([A-Z]{3})"/) || [])[1] || 'EUR' : ''; return { ok: true, d: dom, tipo: t, nombre, lang, moneda: mon, n: it.length }; } catch (e) { if (e.norma) norma = true; } }
+  return { ok: false, d: dom, nombre, lang, motivo: norma ? 'sus normas no permiten leer su buscador' : 'su sistema no se puede leer' };
+}
 const FCPM = { saab: 'Saab', volvo: 'Volvo', bmw: 'BMW', audi: 'Audi', porsche: 'Porsche', volkswagen: 'Volkswagen', 'mercedes-benz': 'Mercedes~Benz' };
 const AZ = 'https://a-zperformance.com/categories/';
 const FORD = { fiesta: ['c45/Fiesta_Mk1_Parts', 'c46/Fiesta_Mk2_Parts'], escort: ['c41/a', 'c42/a', 'c43/a', 'c44/a'], capri: ['c34/a', 'c35/a', 'c36/a'], cortina: ['c37/a', 'c38/a', 'c39/a', 'c40/a'], granada: ['c51/a', 'c52/a', 'c53/a'], sierra: ['c55/a'], orion: ['c125/a'], transit: ['c48/a', 'c49/a', 'c50/a'] };
@@ -186,6 +261,12 @@ const PORTALES = {
   genuinesaab: shopify('shop.genuinesaab.com', 'Saab', 'nuevo'),
   // FCP Euro no deja leer su buscador, pero sí las secciones de cada modelo
   fcp: { u: q => { const [mk, md] = q.toLowerCase().split('|'); return FCPM[mk] && md ? ['Engine', 'Exhaust', 'Exterior-Body', 'Interior-Body', 'Brake', 'Steering', 'Suspension', 'Cooling-System', 'Clutch-and-Flywheel', 'Fuel-System', 'Air-Intake', 'Transmission'].map(c => `https://www.fcpeuro.com/${FCPM[mk]}-parts/${encodeURIComponent(md.replace(/-/g, '~').replace(/\s+/g, '-').replace(/(^|[-~])([a-z])/g, (_, a, b) => a + b.toUpperCase())).replace(/%7E/g, '~')}/${c}/`) : []; }, f: fcp, dia: true },
+  // Saab-Spares: cada sección trae todos sus productos, con número, precio y stock
+  saabspares: { u: q => SPS[q] ? `https://www.saab-spares.co.uk/${q}?page=30` : [], f: wix(u => SPS[new URL(u).pathname.slice(1)] || 'Saab') },
+  rbm: { u: q => `https://www.rbmsaabparts.com/index.phtml?srub=157&lng=EN&SKEYWORD=${mas(q)}`, f: clikeo('Saab') },
+  classicsaab: { u: q => `https://classicsaab.co.uk/wp-json/wc/store/v1/products?per_page=60&search=${encodeURIComponent(q)}`, f: t => woo(t).map(x => ({ ...x, ctx: 'Saab', ref: '' })) },
+  gtinord: tienda('gtidugrandnord.com'), ramiro: tienda('ramiroclasicos.com'),
+  hdrogers: shopify('hdrogers.com', '', 'nos'), maclassic: shopify('www.ma-classic-parts.com', '', ''),
   epartsland: { u: q => `https://epartsland.com/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`, f: eparts },
   partsshack: { u: q => (FORD[Object.keys(FORD).find(k => q.toLowerCase().includes(k))] || []).map(x => `https://www.classicpartsshack.co.uk/store/${x}.html`), f: weebly, dia: true },
 };
@@ -210,6 +291,15 @@ module.exports = async (req, res) => {
   if (req.headers['sec-fetch-site'] === 'cross-site') return enviar(403, { error: 'No permitido' });
   if (p === 'hola') return enviar(200, { ok: true, ebay: !!(process.env.EBAY_ID && process.env.EBAY_SECRET) });
   const e = /^ebay-(ES|FR|DE|IT|GB|NL|BE|AT|CH|PL|IE)$/.exec(p);
+  if (p === 'probar' || p === 'otra') {
+    const d = (u.searchParams.get('d') || '').toLowerCase().trim(), t = u.searchParams.get('t') || '';
+    try {
+      if (p === 'probar') { res.setHeader('Cache-Control', 'public, s-maxage=86400'); return enviar(200, await probar(d)); }
+      if (!q || !Object.hasOwn(SISTEMAS, t)) return enviar(400, { error: 'Faltan datos' });
+      const it = await leerTienda(d, t, q); res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
+      return enviar(200, { items: it.filter(x => x.titulo && /^https:\/\//.test(x.url || '')).slice(0, 60) });
+    } catch (x) { return enviar(502, { error: x.norma || /válida/.test(x.message) ? x.message : x.name === 'TimeoutError' ? 'tarda demasiado' : 'no responde o ha cambiado' }); }
+  }
   if (!q || !(e || Object.hasOwn(PORTALES, p))) return enviar(400, { error: 'Faltan datos' });
   try {
     let items, secciones, dia = false;
@@ -235,9 +325,11 @@ module.exports = async (req, res) => {
     // La copia guardada media hora evita repetir la misma consulta al portal
     res.setHeader('Cache-Control', dia ? 'public, s-maxage=86400, stale-while-revalidate=86400' : 'public, s-maxage=1800, stale-while-revalidate=3600');
     const ya = new Set();
-    enviar(200, { items: items.filter(x => x.titulo && /^https:\/\//.test(x.url || '') && !ya.has(x.url) && ya.add(x.url)).slice(0, dia ? 500 : 60), secciones });
+    enviar(200, { items: items.filter(x => x.titulo && /^https:\/\//.test(x.url || '') && !ya.has(x.url) && ya.add(x.url)).slice(0, dia || p === 'saabspares' ? 700 : 60), secciones });
   } catch (x) {
     enviar(x.code === 501 ? 501 : 502, { error: x.code === 501 ? x.message : x.name === 'TimeoutError' ? 'tarda demasiado' : 'ha cambiado el formato o no responde' });
   }
 };
 module.exports.PORTALES = PORTALES;
+module.exports.permitido = permitido;
+module.exports.privada = privada;

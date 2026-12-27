@@ -70,6 +70,11 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 <div class="fotos" id="fotos"></div>
 <div id="recon" hidden><h3 id="recT">Pieza de la foto</h3><p class="mut" id="recE" role="status"></p><div class="opc" id="recL"></div><div class="row" style="margin-top:10px"><button class="line" id="recB">Reconocer otra vez</button><button class="line" id="recG">Preguntar a Gemini</button></div></div>
 <details><summary id="sumPaises">Países: toda Europa</summary><div class="scroll" id="paises" style="flex-wrap:wrap"></div></details>
+<details id="detTd"><summary id="tdS">Añadir más tiendas</summary>
+<p class="mut">Pega direcciones de tiendas, o la respuesta entera de Gemini. La app comprueba cuáles puede leer y las usa en todas tus búsquedas.</p>
+<textarea id="tdT" placeholder="Ej.: tiendadeclasicos.com" aria-label="Direcciones de tiendas"></textarea>
+<div class="row" style="margin-top:10px"><button class="line" id="tdG">Copiar encargo para Gemini</button><button class="red" id="tdA">Comprobar y añadir</button></div>
+<p class="mut" id="tdE" role="status"></p><div id="tdL"></div></details>
 <button class="red" id="buscar">Buscar en Europa</button>
 <p class="mut" id="estado" role="status"></p>
 
@@ -266,7 +271,7 @@ const DIC=[
 ['piloto trasero|faro trasero|luz trasera|piloto|pilotos','piloto trasero/faro trasero/piloto|farolim traseiro/farol traseiro/farolim|feu arrière/feux arrière/feux ar|Rücklicht/Rückleuchte/Heckleuchte|fanale posteriore/fanalino/fanali posteriori|achterlicht|tail light/taillight/rear light|baklykta/baklampa/bakljus|baglygte|baklykt/baklys|takavalo|lampa tylna/lampa tył|zadní světlo|hátsó lámpa|stop spate/tripla','tail light','luz','t'],
 ['faro|optica|faros|faro delantero','faro delantero/faro/óptica|farol/ótica|phare/optique|Scheinwerfer|faro anteriore/faro|koplamp|headlight/headlamp|strålkastare|forlygte|frontlykt/hovedlykt|ajovalo|reflektor/lampa przednia/lampa przód|světlomet|fényszóró|far','headlight','luz','d'],
 ['tapon de gasolina|tapon gasolina|tapon de combustible|tapon deposito|tapon del deposito|tapon de deposito|tapon combustible|tapon','tapón de gasolina/tapón depósito/tapón combustible|tampão de combustível/tampão depósito/tampa depósito|bouchon de réservoir/bouchon essence/bouchon réservoir|Tankdeckel/Tankverschluss|tappo serbatoio/tappo benzina/tappo carburante|tankdop/benzinedop|gas cap/fuel cap/filler cap/petrol cap|tanklock|tankdæksel/benzindæksel|tanklokk/bensinlokk|tankin korkki/bensakorkki/polttoainesäiliön korkki|korek wlewu/korek paliwa/korek baku|víčko nádrže|tanksapka|buson rezervor/buson benzina/capac rezervor','fuel tank filler cap','car'],
-['trampilla|tapa de gasolina|tapa gasolina|trampilla gasolina|trampilla combustible','trampilla gasolina/tapa gasolina|portinhola combustível|trappe à essence/trappe essence|Tankklappe|sportellino carburante/sportello benzina|tankklep|fuel door/fuel flap/filler door|tanklucka|tanklåge/tankklap|tankluke|tankin luukku|klapka wlewu/klapka paliwa|dvířka nádrže|tankajtó|usita rezervor','fuel filler door flap','car'],
+['trampilla|tapa de gasolina|tapa gasolina|trampilla gasolina|trampilla combustible','trampilla gasolina/tapa gasolina|portinhola combustível|trappe à essence/trappe essence|Tankklappe/Tankdeckel|sportellino carburante/sportello benzina|tankklep|fuel door/fuel flap/filler door|tanklucka|tanklåge/tankklap|tankluke|tankin luukku|klapka wlewu/klapka paliwa|dvířka nádrže|tankajtó|usita rezervor','fuel filler door flap','car'],
 ['tapon radiador|tapon de radiador|tapon de aceite|tapon aceite|tapon vaso de expansion','tapón radiador/tapón aceite/tapón vaso|tampa radiador/tampão óleo|bouchon de radiateur/bouchon huile/bouchon vase|Kühlerdeckel/Öldeckel/Kühlerverschluss|tappo radiatore/tappo olio|radiateurdop/oliedop|radiator cap/oil cap/coolant cap/oil filler cap|kylarlock/oljelock|kølerdæksel/oliedæksel|radiatorlokk/oljelokk|jäähdyttimen korkki/öljykorkki|korek chłodnicy/korek oleju|víčko chladiče|hűtősapka/olajsapka|capac radiator/buson ulei','radiator or oil cap','mot'],
 ['intermitente|intermitentes','intermitente|pisca|clignotant|Blinker|freccia/indicatore|knipperlicht/richtingaanwijzer|indicator/turn signal|blinkers|blinklys/blinklygte|blinklys|vilkku|kierunkowskaz|blinkr|irányjelző/index|semnalizare','orange turn signal light lens','luz'],
 ['antiniebla','antiniebla|farol de nevoeiro|antibrouillard|Nebelscheinwerfer/Nebelschlussleuchte|fendinebbia|mistlamp|fog light/foglight|dimljus|tågelygte|tåkelys|sumuvalo|halogen/przeciwmgłowe|mlhovka|ködlámpa|proiector ceata','fog light','luz'],
@@ -460,12 +465,21 @@ $('terminos').addEventListener('input',e=>{const x=e.target.dataset.l;if(x&&id){
 /* ---------- Buscador propio: lee los anuncios en el servidor ---------- */
 /* [código, nombre, país, idioma] */
 const FUENTES=[['dba','DBA','DK','da'],['guloggratis','GulogGratis','DK','da'],['tori','Tori','FI','fi'],['kleinanzeigen','Kleinanzeigen','DE','de'],['marktplaats','Marktplaats','NL','nl'],['2dehands','2dehands','BE','nl'],['lesanciennes','LesAnciennes','FR','fr'],['unedesauvee','Une de Sauvée','FR','fr'],['subito','Subito','IT','it'],['ochoa','Desguaces Ochoa','ES','es'],['olxpt','OLX Portugal','PT','pt'],['donedeal','DoneDeal','IE','en'],['olxpl','OLX Polonia','PL','pl'],['olxro','OLX Rumanía','RO','ro'],
-['martorell','Recambios Clásicos Martorell','ES','es',{suelta:1}],['teilemarkt','Klassik Teilemarkt','DE','de',{suelta:1}],['autostock','Ricambi Auto Stock','IT','it',{suelta:1}],['sskr','Club Saab de Suecia','SE','sv',{m:'Saab',solo:1}],['azp','A-Z Performance','HU','en',{m:'Saab',fijo:1}],['esaab','eSaabParts','US','en',{m:'Saab',esaab:1}],['partsforsaabs','Parts for Saabs','GB','en',{m:'Saab',suelta:1}],['saabclassic','Saab Classic Parts','NL','nl',{m:'Saab',solo:1}],['genuinesaab','Genuine Saab','US','en',{m:'Saab',suelta:1,mod:'C900'}],['fcp','FCP Euro','US','en',{m:'Saab,Volvo,BMW,Audi,Porsche,Volkswagen,Mercedes-Benz',fijo:1,fcp:1}],['epartsland','ePartsLand','US','en',{m:'Audi,BMW,Mercedes-Benz,Saab,Volkswagen,Volvo'}],['partsshack','Classic Parts Shack','GB','en',{m:'Ford',fijo:1}]];
+['martorell','Recambios Clásicos Martorell','ES','es',{suelta:1}],['teilemarkt','Klassik Teilemarkt','DE','de',{suelta:1}],['autostock','Ricambi Auto Stock','IT','it',{suelta:1}],['sskr','Club Saab de Suecia','SE','sv',{m:'Saab',solo:1}],['azp','A-Z Performance','HU','en',{m:'Saab',fijo:1}],['saabspares','Saab-Spares','GB','en',{m:'Saab',fijo:1,sps:1}],['rbm','RBM Saab Parts','FR','en',{m:'Saab',suelta:1,mod:'900 classic',con:1}],['classicsaab','Classic Saab UK','GB','en',{m:'Saab',suelta:1,mod:'900'}],['gtinord','GTI du Grand Nord','FR','fr',{m:'Peugeot,Citroën,Renault'}],['ramiro','Ramiro Clásicos','ES','es',{suelta:1}],['hdrogers','HD Rogers','US','en',{m:'Jaguar,MG,Triumph,Austin,Rover,Land Rover,Mini',suelta:1}],['maclassic','MA Classic Parts','DE','de',{m:'Mercedes-Benz,Porsche,BMW,Audi'}],
+['esaab','eSaabParts','US','en',{m:'Saab',esaab:1}],['partsforsaabs','Parts for Saabs','GB','en',{m:'Saab',suelta:1}],['saabclassic','Saab Classic Parts','NL','nl',{m:'Saab',solo:1}],['genuinesaab','Genuine Saab','US','en',{m:'Saab',suelta:1,mod:'C900'}],['epartsland','ePartsLand','US','en',{m:'Audi,BMW,Mercedes-Benz,Saab,Volkswagen,Volvo'}],['partsshack','Classic Parts Shack','GB','en',{m:'Ford',fijo:1}]];
 const OTROS={US:'Estados Unidos'}, pais=p=>PAISES[p]?.[0]||OTROS[p]||p, ADUANA=new Set(['GB','CH','NO','US']);
-const fuentesDe=()=>FUENTES.filter(x=>(!x[4]?.m||x[4].m.split(',').some(m=>norm(m)===norm(coche().marca)))&&(PAISES[x[2]]?!fuera.includes(x[2]):!fuera.length));
+const fuentesDe=()=>FUENTES.filter(x=>(!x[4]?.m||x[4].m.split(',').some(m=>norm(m)===norm(coche().marca)))&&(PAISES[x[2]]?!fuera.includes(x[2]):!fuera.length)).concat(tiendas.filter(t=>t.tipo&&(!t.pais||!fuera.includes(t.pais))).map(t=>['otra:'+t.d+':'+t.tipo,t.nombre,t.pais,t.lang,{suelta:1,mia:1,mon:t.moneda}]));
 const EBAY=[['ES','es'],['FR','fr'],['DE','de'],['IT','it'],['GB','en'],['NL','nl'],['BE','fr'],['AT','de'],['CH','de'],['PL','pl'],['IE','en']];
 const LEIDOS=new Set(['DBA','GulogGratis','Tori','Kleinanzeigen','Marktplaats','2dehands / 2ememain','Subito','OLX Portugal','OLX Polonia','OLX Rumanía','DoneDeal']);
 let api=null;
+/* Tiendas que añade el usuario */
+let tiendas=leer('tiendas',[]);
+const TLD={es:['ES','es'],fr:['FR','fr'],de:['DE','de'],it:['IT','it'],nl:['NL','nl'],be:['BE','nl'],at:['AT','de'],ch:['CH','de'],pt:['PT','pt'],se:['SE','sv'],no:['NO','no'],dk:['DK','da'],fi:['FI','fi'],pl:['PL','pl'],cz:['CZ','cs'],hu:['HU','hu'],ro:['RO','ro'],uk:['GB','en'],ie:['IE','en']};
+const NOTIENDA=/(?:^|\.)(?:google|gstatic|youtube|facebook|instagram|wikipedia|gemini|vercel|github|ebay|amazon|whatsapp|twitter|x|tiktok|pinterest|reddit|leboncoin|wallapop|milanuncios|kleinanzeigen|marktplaats|subito|olx|blocket|tradera|finn|dba|tori)\.[a-z.]+$/;
+const dominios=t=>[...new Set([...String(t).toLowerCase().matchAll(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,12})(?=[\/\s),.;:!?\]"'*]|$)/g)].map(m=>m[1]).filter(d=>!NOTIENDA.test(d)&&!/\.(?:html?|php|jpe?g|png|pdf)$/.test(d)))];
+const sinW=d=>d.replace(/^www\./,'');
+function pintarTiendas(){$('tdL').innerHTML=tiendas.map((t,i)=>`<div class="zona"><b>${esc(t.nombre)}</b><button class="line" data-td="${i}" aria-label="Quitar ${esc(t.nombre)}">Quitar</button><span>${t.tipo?'Sale en tus búsquedas':'Solo como enlace: '+esc(t.motivo)}</span></div>`).join('');$('tdS').textContent=tiendas.length?`Tus tiendas: ${tiendas.length}`:'Añadir más tiendas'}
+
 const apiLista=/^https?:$/.test(location.protocol)&&!window.claude?fetch('api/buscar?p=hola').then(r=>r.ok?r.json():null).then(j=>{if(j?.ok)api=j}).catch(()=>{}):Promise.resolve();
 const plano=t=>norm(t).replace(/ß/g,'ss').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ł/g,'l').replace(/đ/g,'d');
 const NOPIEZA=/porte[ -]?cles?\b|\bmug\b|e-?tech\b|\bplasto\b|urban range|comfort range|folder\b|foldrar|brochure|sticker|autohandboek|vraagbaak|handboek|\besite|mainos|autokampioen|autovisie|klubblad|magasiner|magazine|revista|tijdschrift|zeitschrift|bedienungsanl|leikkiauto|barbie|maisto|polistil|tonka|collector|\bkirja|korjausopas|kasikirja|dealer training|publicit|reklam|werbung|kalender|\bboek\b|\bbuch\b|\blibr[oi]\b|libretti|first in safety|puzzle|\blego\b|scalextric|slot ?car|welly|bilmodel|legetoj|spielzeug|macheta|burago|schaalmodel|model auto|verksta[d]?s?handbok|vaerkstedsmanual|werkstatt?handbuch|reparaturanleitung|reparaturhandbuch|betriebsanleitung|instructieboek|libretto|manuale (?:d|uso|off|rip|tec)|manuel d|(?:owners?|workshop|repair|service|parts|taller|usuario|shop|haynes)[ -]?(?:manual|handbook|catalog)|manual (?:de )?(?:taller|usuario|instru|repara|oficina)|hot ?wheels|matchbox|majorette|corgi|norev|solido|minichamps|ixo\b|\b1[:\/ ](?:8|12|18|24|32|36|43|64|72|76|87)\b|miniatur|maqueta|modellino|modelbil|modellauto|pienoismalli|prospek|prospectus|broch|folleto|katalog|catalog|autoesite|instruktionsbog|kasikirja|haynes|revue technique|poster\b|t-shirt|sleutelhanger|llavero|nyckelring/;
@@ -526,7 +540,7 @@ function nombra(t,nom,c,l){const m=plano(nombre(c)+' '+alias(c).t.join(' ')).spl
 /* Tornillería y adaptadores que nombran la pieza sin serla, y coches o lotes para despiece */
 const ACCES=/^\W*(?:[a-z]*\d[\w-]* )?(?:juego (?:de )?)?(?:grapa|tornill|tuerca|soporte|clip|arandela|tapon|casquillo|schraube|halter|adapter|nabe|mozzo|collier|agrafe|vis |support|fixation|bride|nut\b|bolt|bracket|clip|rivet|uchwyt|spinka|klips|logo|cache|commodo|protection|interrup|zierleiste|zierring|ramk|dekiel|afdekkap|beugel|staffa|supporto|vite|kannake|pidike|faste|holder|beslag)/;
 const PARA=/\b(?:fur|pour|per|for|voor|till|til|na|para|do)\s+(?:\w+\s+)?$/;
-const DESP=/puretaan|puran|slopes|sloop|schlacht|ausschlacht|teiletrager|teilespender|despiece|para pe[cz]as|para piezas|na czesci|pour pieces|breaking|spares or repair|ophug|delebil|delar\b|reservdelsbil|dezmembr|\bpiese|\bosia|\bosaa|onderdelen|\bteile\b|ersatzteile|(?<!\d )\bpieces\b|\bdele\b|\bdeler\b|\bczesci\b|tutti i ricambi|\bricambi\b|\brecambios\b|\bpecas\b/;
+const DESP=/puretaan|puran|slopes|sloop|schlacht|ausschlacht|teiletrager|teilespender|despiece|para pe[cz]as|para piezas|na czesci|pour pieces|breaking|spares or repair|ophug|delebil|delar\b|reservdelsbil|dezmembr|\bpiese|\bosia|\bosaa|onderdelen|\bteile\b|ersatzteile|(?<!\d |end )\bpieces\b|\bdele\b|\bdeler\b|\bczesci\b|tutti i ricambi|\bricambi\b|\brecambios\b|\bpecas\b/;
 function accesorio(s,nom,l){const q=plano($('texto').value);const z=s.match(/\b(?:zierring|chromring|verkleidung|rahmen|abdeckung|blende)\b/);if(z&&!q.includes(z[0])&&!/moldura|embellec/.test(q))return true;if(ACCES.test(s)&&!ACCES.test(q))return true;
   for(const n of nom){const w=plano(n).split(/[^a-z0-9]+/).find(y=>y.length>3&&!VACIAS.has(y));if(!w)continue;const i=s.indexOf(w.slice(0,Math.max(4,w.length-2)));if(i>4&&PARA.test(s.slice(0,i)))return true}return false}
 const refLimpia=r=>plano(r).replace(/[^a-z0-9]/g,'');
@@ -544,29 +558,31 @@ function clasificar(x,l,op={},w){
   if(pieza===2)return['dudosa','Es una luz de tu coche, pero no dice si delantera o trasera.'.replace('una luz','una pieza'),3];
   if(accesorio(s,nom,l))return['dudosa','Parece un accesorio o un soporte, no la pieza entera.',3];
   const v=vers(c).filter(y=>!/^\d$/.test(y)),pto=(v.some(y=>dice(t,y))?2:0)+(['i','r'].some(k=>w[k]&&POS[k].test(t))?3:0)-(typeof co==='string'?4:0);
-  return['probable',typeof co==='string'?`Nombra tu pieza, pero llama al coche «${co}». Comprueba que sirve para el tuyo.`:MOT.probable,pto];
+  return['probable',typeof co==='string'?`Nombra tu pieza, pero llama al coche «${co}». Comprueba que sirve para el tuyo.`:MOT.probable+(l==='de'&&/tankdeckel/.test(s)?' Ojo: en alemán «Tankdeckel» es el tapón y también la trampilla exterior. Mira la foto.':''),pto];
 }
 const MOT={confirmada:'El anuncio lleva tu referencia.',probable:'Nombra tu pieza y tu modelo.',dudosa:'Nombra tu coche, pero no la pieza.'};
+const secSps=c=>/^(?:99|90)$/.test(c.modelo.trim())&&norm(c.marca)==='saab'?'99-1':{1:'900-classic',10:'900-ng',2:'9000',3:'9-5',4:'9-3-og',5:'9-3-ss'}[esModelo(c)]||'';
 const esModelo=c=>{const s=seccionSaab(c),a=+(c.ano||'').match(/\d{4}/)?.[0]||0;return norm(c.marca)!=='saab'?0:/^9-?3/.test(c.modelo)&&a>1997?(a>=2003?5:4):/^9-?5/.test(c.modelo)?(a>=2010?6:3):{'900-79-94':1,'900-9-3-94-03':10,'9000-85-98':2}[s]||0};
 /* Saab: comprueba cada número en un catálogo y quita los que son de otro modelo */
 const ESNOM={C900:'900 clásico','900NG':'900 de 1994 en adelante'};
 async function verificar(){const c=coche(),m={1:'C900',10:'900NG',2:'9000'}[esModelo(c)];id.fichas=[];if(!api||!m)return;
   const y=(c.ano||'').match(/\d{4}/g),a=+(y?.[0]||0),b=+(y?.[1]||y?.[0]||9999),rs=id.referencias.filter(r=>/^\d{5,8}$/.test(refLimpia(r.ref))).slice(0,8);
   await Promise.all(rs.map(async r=>{try{const x=(await pideApi('esaabref',refLimpia(r.ref),AbortSignal.timeout(9000))).items[0];if(!x||!Object.keys(x.vale||{}).length)return;
-    const v=x.vale[m],ok=!!v&&v[0]<=b&&v[1]>=a;id.fichas.push({ref:r.ref,n:x.titulo,ok,u:x.url,v:Object.entries(x.vale).map(([k,[p,q]])=>(ESNOM[k]||k)+' '+p+'-'+q).join(', '),s:x.sustituye||[]});
+    const v=x.vale[m],ok=!!v&&v[0]<=b&&v[1]>=a;id.fichas.push({ref:r.ref,n:x.titulo,ok,u:x.url,v:Object.entries(x.vale).map(([k,[p,q]])=>(ESNOM[k]||k)+' '+p+'-'+q).join(', '),s:(x.sustituye||[]).filter(z=>z!==refLimpia(r.ref))});
     if(!ok)r.mal=1;else for(const s of x.sustituye||[])if(!id.referencias.some(z=>refLimpia(z.ref)===s))id.referencias.push({ref:s,origen:'anterior'})}catch{}}));
   id.referencias=id.referencias.filter(r=>!r.mal).sort((p,q)=>(p.origen==='anterior')-(q.origen==='anterior'))}
-const pideApi=async(p,q,signal)=>{const r=await fetch('api/buscar?p='+p+'&q='+encodeURIComponent(q),{signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'no responde');return j};
+const pideApi=async(p,q,signal)=>{const o=p.split(':');const r=await fetch(o[1]?'api/buscar?p=otra&d='+encodeURIComponent(o[1])+'&t='+o[2]+'&q='+encodeURIComponent(q):'api/buscar?p='+p+'&q='+encodeURIComponent(q),{signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'no responde');return j};
 async function leerSitio([p,n,pa,l,op={}],signal){
   const w=quiere(),una=async q=>{const j=await pideApi(p,q,signal),v=[];
-    for(const x of j.items||[]){const k=clasificar(x,l,op,w);if(k)v.push({...x,pais:x.pais||pa,portal:n,ebay:'1',compat:k[0],pto:k[2],motivo:k[1]+(x.nota?' '+x.nota[0].toUpperCase()+x.nota.slice(1)+'.':'')})}
+    for(const x of j.items||[]){let k=clasificar(x,l,op,w);if(op.mia){x.moneda=x.moneda||op.mon||'EUR';for(const z of ['en','es','fr','de'])if(z!==l&&k?.[0]!=='confirmada'&&k?.[0]!=='probable')k=clasificar(x,z,op,w)||k}if(k&&/agotado/.test(x.nota||''))k=[k[0],k[1],k[0]==='dudosa'?k[2]:(k[2]||0)-6];if(k)v.push({...x,pais:x.pais||pa,portal:n,ebay:'1',compat:k[0],pto:k[2],motivo:k[1]+(x.nota?' '+x.nota[0].toUpperCase()+x.nota.slice(1)+'.':'')})}
     anadir(v,[],n);return v.filter(x=>x.compat!=='dudosa').length};
+  if(op.sps){const x=secSps(coche());if(x)await una(x);return}
   if(op.fcp)return void await una(coche().marca+'|'+coche().modelo.trim());
   if(op.fijo)return void await una(llama(l));
   if(op.esaab){const m=esModelo(coche()),t=[id.terminos.en.t,...(id.terminos.en.alt||[])].filter(Boolean).slice(0,4);if(m)for(const x of t)await una(m+'|'+x);return}
   const te=id.terminos[l]||{};let k=0;
   for(const x of id.referencias.slice(0,4))k+=await una(x.ref);
-  if(op.solo||op.suelta){for(const t of [te.t,...(te.alt||[])].filter(Boolean).slice(0,2))k+=await una(t);if(op.suelta)await una(op.mod&&!/^(?:900-9-3|9000|9-)/.test(seccionSaab(coche()))?op.mod:coche().modelo);return}
+  if(op.solo||op.suelta){for(const t of [te.t,...(te.alt||[])].filter(Boolean).slice(0,op.mia?2:3).flatMap((t,i)=>op.con?[t+' saab '+coche().modelo,...(i?[]:[t])]:[t]))k+=await una(t);if(op.suelta)await una(op.mod&&!/^(?:900-9-3|9000|9-)/.test(seccionSaab(coche()))?op.mod:coche().modelo);return}
   if(te.t)k+=await una(frase(l,'pieza'));
   if(k<4&&te.alt?.[0])k+=await una(llama(l)+' '+te.alt[0]);
   if(k<4&&te.alt?.[1])k+=await una(llama(l)+' '+te.alt[1]);
@@ -600,7 +616,7 @@ $('portales').addEventListener('click',e=>{const a=e.target.closest('a.ir');if(a
 /* ---------- Directorio ---------- */
 /* [país o EU, nombre, dirección, tipo, marcas, nota, 'x' = no se puede buscar dentro] */
 const TIPOS={d:'Desguaces',n:'Stock antiguo',e:'Especialistas',a:'Anuncios y guías'};
-const DIR=[
+let DIR=[
 ['SE','Torsby Bilskrot','https://www.torsbybilskrot.se/','d','','Desguace con piezas de coches veteranos.'],
 ['SE','Harrys Volvodelar','https://volvodelar.se/','d','Volvo','Usado y nuevo para Volvo de 1947 a 1975.'],
 ['SE','SSKR, recambios del club Saab','https://saabklubben-reservdelar.se/','e','Saab','Recambios del club sueco de Saab, con piezas refabricadas.'],
@@ -624,6 +640,24 @@ const DIR=[
 ['EU','eSaabParts (EE. UU.)','https://www.esaabparts.com/','e','Saab','Número original, dibujo y años de cada pieza.'],
 ['EU','FCP Euro (EE. UU.)','https://www.fcpeuro.com/','e','Saab,Volvo,BMW,Audi,Porsche,Volkswagen,Mercedes-Benz','Recambio nuevo para europeos.'],
 ['GB','Parts for Saabs','https://www.partsforsaabs.com/','e','Saab','Recambio para 900 clásico, 9000 y posteriores.'],
+['US','NordicSpeed','https://nordicspeed.com/','e','Saab','Pieza nueva y usada, con sección 99 y 900 clásico.'],
+['US','Redaero','https://redaero.net/','d','Saab','Usado y NOS para 900 clásico y 9000.'],
+['US','AH Parts Dismantlers','https://ahparts.com/used-auto-parts/saab','d','Saab,Volvo,Audi,BMW,Volkswagen,Mercedes-Benz','Desguace con pieza original usada.'],
+['FR','Auxal','https://www.auxal.fr/','e','Renault,Peugeot,Volkswagen','Renault 5, Super 5, 205 GTI: pieza y refabricación.'],
+['FR','Les Classiques','https://www.les-classiques.com/','e','Citroën,Peugeot,Renault','Visa, LNA, 104, 205 y R4: pieza nueva.'],
+['FR','XJKS Spare Parts','https://www.jaguar-spirit.com/gb/','d','Jaguar','Pieza nueva y usada, incluido XJS.'],
+['GB','M&C Wilkinson','https://www.mandcwilkinson.com/parts','e','Jaguar','Jaguar clásicos: NOS y segunda mano, con XJS.'],
+['GB','Auto Reserve','https://www.autoreservejaguar.com/jaguar-parts.html','d','Jaguar','Desguace de Jaguar.'],
+['US','EverydayXJ','https://shop.everydayxj.com/','d','Jaguar','Nuevo, NOS y usado para XJ y XJS.'],
+['US','Welsh Enterprises','https://www.welshent.com/','d','Jaguar','Dice tener el mayor desguace solo de Jaguar.'],
+['ES','Recambios de Época','https://www.recambiosdeepoca.com/tiendarecambios','n','','Pieza de época sin usar: Seat, Ford, Renault.'],
+['ES','Mercagarage','https://mercagarage.com/228-recambio-para-vehiculo-clasico','e','Seat,Alfa Romeo,Renault,Citroën','Clásicos: original, reproducción y competición.'],
+['ES','Piezas Autos Clásicos','https://piezasautosclasicos.com/','e','Seat','Recambio para Seat 600 y otros.'],
+['DE','Reparts','https://reparts.com/','a','','Mercado de piezas de clásicos, nuevas y usadas.'],
+['DE','SJS Carstyling','https://www.sjs-carstyling.com/','e','Mercedes-Benz,BMW,Volkswagen,Audi','Recambio de clásicos, sobre todo Mercedes.'],
+['DE','Youngtimer-Parts Hausen','https://www.youngtimerparts-salgen.de/','e','BMW,Opel,Volkswagen','E30, Kadett, Golf y Polo.'],
+['SE','VP Autoparts','https://vp-autoparts.se/','e','Volvo','Volvo clásicos: fabrican piezas.'],
+['SE','Classic Volvo Restoration','https://classicvolvorestoration.se/','e','Volvo','Dicen tener más de 23.000 piezas de Volvo clásico.'],
 ['GB','Neo Brothers','https://www.neobrothers.co.uk/','e','Saab,Volvo','Recambio para Saab en Reino Unido.'],
 ['NL','Saab Classic Parts','https://saabparts.shop/','e','Saab','Solo Saab clásicos: 92 a 900.'],
 ['GB','Heritage Parts Centre','https://www.heritagepartscentre.com/uk/','e','Volkswagen,Porsche','Clásicos VW y Porsche.','https://www.heritagepartscentre.com/uk/catalogsearch/result/?q={en}'],
@@ -645,7 +679,7 @@ const DIR=[
 ['FR','Youngtimers Classic','https://youngtimersclassic.com/fr/','e','Peugeot,Renault,Citroën','Renault 5 Alpine, Supercinco GT Turbo, 205 GTI.'],
 ['FR','Alépoc','https://alepoc.shop/92-citroen-pieces','e','Citroën','Pieza nueva para Citroën antiguos.'],
 ['FR','Club Citroën France','https://www.club-citroen-france.club/pages/nous-vous-conseillons/nos-pieces-a-vendre.html','a','Citroën','Piezas del club: Visa, GS, CX, 2CV.'],
-['FR','RBM Performance','https://www.rbmperformance.com/','e','Saab','Especialista francés en Saab.'],
+['FR','RBM Saab Parts','https://www.rbmsaabparts.com/','e','Saab','Especialista francés: nuevo y usado.'],
 ['IT','Ricambi Epoca New Old Stock','https://ricambiepocanewoldstock.altervista.org/index.htm','n','','Anuncia 60.000 productos sin estrenar, de 1948 a 1998.'],
 ['IT','EpocaStore','https://www.epocastore.it/','n','','Almacén de 7.000 m² de recambio antiguo.'],
 ['IT','Ricambi Auto Stock','https://www.ricambiautostock.it/','n','Alfa Romeo,Lancia','Colección privada en liquidación.'],
@@ -677,13 +711,13 @@ const DIR=[
 ['EU','Bildelsbasen, por referencia','https://www.bildelsbasen.se/sv-se','d','','Desguaces suecos. Admite número original y código de motor.']];
 let tipo='';
 const mia=x=>x[4]&&x[4].split(',').some(m=>norm(m)===norm(coche().marca)||norm(coche().marca).startsWith(norm(m))||norm(m).startsWith(norm(coche().marca)));
-const dirVale=()=>DIR.filter(x=>!(api&&LEIDAS.some(d=>x[2].includes(d)))&&(!x[4]||mia(x))&&(x[0]==='EU'||!fuera.includes(x[0])));
-const LEIDAS=['esaabparts.com','partsforsaabs.com','saabparts.shop','genuinesaab.com','fcpeuro.com','epartsland.com','recambiosclasicos.com','klassik-teilemarkt.de','ricambiautostock.it','saabklubben-reservdelar.se','a-zperformance.com','classicpartsshack.co.uk','unedesauvee.com','desguacesochoa.com','lesanciennes.com'];
+const dirVale=()=>[...tiendas.filter(t=>!t.tipo).map(t=>[t.pais||'EU',t.nombre,'https://'+t.d+'/','e',coche().marca,'Añadida por ti.']),...DIR].filter(x=>!(api&&LEIDAS.some(d=>x[2].includes(d)))&&(!x[4]||mia(x))&&(!PAISES[x[0]]?x[0]==='EU'||!fuera.length:!fuera.includes(x[0])));
+const LEIDAS=['saab-spares.co.uk','rbmsaabparts.com','rbmperformance.com','classicsaab.co.uk','gtidugrandnord.com','ramiroclasicos.com','hdrogers.com','ma-classic-parts.com','esaabparts.com','partsforsaabs.com','saabparts.shop','genuinesaab.com','epartsland.com','recambiosclasicos.com','klassik-teilemarkt.de','ricambiautostock.it','saabklubben-reservdelar.se','a-zperformance.com','classicpartsshack.co.uk','unedesauvee.com','desguacesochoa.com','lesanciennes.com'];
 function pintarDir(){
   const l=dirVale();if(tipo&&!l.some(x=>x[3]===tipo))tipo='';
   $('dirTipos').innerHTML=[['','Todos'],...Object.entries(TIPOS)].map(([k,n])=>`<button class="chip" data-tipo="${k}" aria-pressed="${k===tipo}">${n}</button>`).join('');
   const f=x=>{const s=nombre(coche())+' '+(id.terminos[PAISES[x[0]]?.[1]||'en']?.t||''),h=new URL(x[2]).hostname.replace(/^www\./,'');
-    return `<div class="portal dir"><div><b>${esc(x[1])}</b><small>${esc(PAISES[x[0]]?.[0]||'Toda Europa')} · ${esc(x[5])}</small></div><div class="par">${x[6]==='x'?'':`<a class="r" target="_blank" rel="noopener" href="${esc(x[6]?x[6].replace('{en}',q(id.terminos.en.t||nombre(coche()))):google(h)(s))}" aria-label="Buscar en ${esc(x[1])}">Buscar</a>`}<a class="ir" target="_blank" rel="noopener" href="${esc(x[2])}" aria-label="Abrir ${esc(x[1])}">Web</a></div></div>`};
+    return `<div class="portal dir"><div><b>${esc(x[1])}</b><small>${esc(PAISES[x[0]]?.[0]||OTROS[x[0]]||'Toda Europa')} · ${esc(x[5])}</small></div><div class="par">${x[6]==='x'?'':`<a class="r" target="_blank" rel="noopener" href="${esc(x[6]?x[6].replace('{en}',q(id.terminos.en.t||nombre(coche()))):google(h)(s))}" aria-label="Buscar en ${esc(x[1])}">Buscar</a>`}<a class="ir" target="_blank" rel="noopener" href="${esc(x[2])}" aria-label="Abrir ${esc(x[1])}">Web</a></div></div>`};
   const v=l.filter(x=>!tipo||x[3]===tipo),a=v.filter(mia),b=v.filter(x=>!mia(x));
   $('dir').innerHTML=(a.length?`<div class="pais">Para ${esc(coche().marca)}</div>`+a.map(f).join(''):'')+(b.length?'<div class="pais">Todas las marcas</div>'+b.map(f).join(''):'')||'<p>Ninguno en los países elegidos.</p>';
 }
@@ -880,6 +914,17 @@ async function buscarAnuncios(){
 }
 $('parar').onclick=()=>{ctrl?.abort();$('parar').hidden=true;$('buscar').disabled=false};
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName==='IMG'&&(i.closest('.anuncio')||i.closest('.opc')))i.remove();else if(i.tagName==='IMG'&&i.closest('.rej'))i.replaceWith(document.createElement('i'))},true);
+$('tdL').onclick=e=>{const i=e.target.dataset.td;if(i==null)return;tiendas.splice(+i,1);guardar('tiendas',tiendas);pintarTiendas()};
+$('tdA').onclick=async()=>{const ya=new Set([...tiendas.map(t=>sinW(t.d)),...LEIDAS]),todos=dominios($('tdT').value),ds=todos.filter(d=>!ya.has(sinW(d))).slice(0,15),E=$('tdE');
+  if(!todos.length){E.textContent='No veo ninguna dirección. Ejemplo: tiendadeclasicos.com';return}if(!ds.length){E.textContent='Esas tiendas ya están.';return}
+  await apiLista;if(!api){E.textContent='Esto solo funciona en la dirección de Vercel.';return}
+  $('tdA').disabled=true;let h=0,ok=0;E.textContent=`Comprobando ${ds.length}…`;const cola=[...ds];
+  await Promise.all([1,2,3].map(async()=>{let d;while((d=cola.shift())){let j;try{const r=await fetch('api/buscar?p=probar&d='+encodeURIComponent(d));j=await r.json()}catch{j={}}
+    const x=TLD[d.split('.').pop()]||[];if(j.motivo!=='no responde'&&j.motivo!=='dirección no válida'&&!j.error&&!tiendas.some(t=>sinW(t.d)===sinW(j.d||d))){tiendas.push({d:j.d||d,nombre:j.nombre||d,tipo:j.ok?j.tipo:'',moneda:j.moneda||'',motivo:j.motivo||'',pais:x[0]||'',lang:IDIOMAS[j.lang]?j.lang:x[1]||'en'});if(j.ok)ok++}
+    h++;E.textContent=`Comprobadas ${h} de ${ds.length}…`}}));
+  guardar('tiendas',tiendas);pintarTiendas();E.textContent=`${ok===1?'1 tienda sale':ok+' tiendas salen'} desde ahora en tus búsquedas. Las que no se dejan leer quedan como enlace en Especialistas.`;$('tdT').value='';$('tdA').disabled=false};
+$('tdG').onclick=async()=>{const c=coche(),t=`Busca en la web tiendas online especializadas que vendan recambios para este coche clásico: ${c?largo(c):'coches clásicos europeos'}. Me interesan especialistas de la marca, desguaces de clásicos con tienda, vendedores de stock antiguo sin usar (NOS) y clubes con tienda, de toda Europa y también de Estados Unidos. Busca en español, francés, alemán, inglés, sueco, neerlandés e italiano. No incluyas eBay, Amazon ni portales de anuncios. Incluye solo páginas que hayas visto en los resultados y que sigan abiertas. Dame al menos 15, una por línea, con la dirección web completa y tres palabras sobre qué venden.`;
+  try{await navigator.clipboard.writeText(t);$('tdE').textContent='Encargo copiado. Pégalo en Gemini, copia toda su respuesta y pégala aquí arriba.'}catch{$('tdT').value=t;$('tdT').select();$('tdE').textContent='Copia este texto y pégalo en Gemini.'}};
 $('orden').onchange=$('vend').onchange=()=>pintarAnuncios(true);
 
 /* ---------- Catálogo de piezas del coche, con fotos de anuncios reales ---------- */
@@ -909,8 +954,8 @@ async function cargarCat(){
   const c=coche(),yo=++catYo;catIt=[];catVer=null;catFecha=Date.now();pintarCat('Preparando…');await apiLista;if(yo!==catYo)return;
   if(!api)return pintarCat('El catálogo solo funciona en la dirección de Vercel.');
   const ya=new Set(),mete=(its,n,l)=>{for(const x of its||[]){const s=plano(x.titulo),t=s+' '+plano(x.ctx||'');if(ya.has(x.url)||NOPIEZA.test(s)||DEMANDA.test(s)||excluido(t,c)||!nombraCoche(t,c)||choca(s,{}))continue;ya.add(x.url);
-      const k=tipoPieza(x.titulo,l,c);if(k<0&&(n==='FCP Euro'||(n!=='Club Saab de Suecia'&&x.precio>1500)))continue;catIt.push({t:k,n:x.titulo.slice(0,90),p:x.precio>1.5?x.precio:null,m:x.moneda||'EUR',g:x.img||'',u:x.url,s:n})}};
-  const tareas=[];for(const[p,n,,l,op={}]of fuentesDe()){if(op.solo)continue;if(op.esaab)continue;for(const q of op.fcp?[c.marca+'|'+c.modelo.trim()]:op.fijo?[llama(l,c)]:op.suelta?[c.modelo]:[llama(l,c)+' '+LOTE[l],llama(l,c)])tareas.push(async()=>mete((await pideApi(p,q)).items,n,l))}
+      const k=tipoPieza(x.titulo,l,c);if(k<0&&(n==='FCP Euro'||(!/^(?:Club Saab|Saab-Spares)/.test(n)&&x.precio>1500)))continue;catIt.push({t:k,n:x.titulo.slice(0,90),p:x.precio>1.5?x.precio:null,m:x.moneda||'EUR',g:x.img||'',u:x.url,s:n})}};
+  const tareas=[];for(const[p,n,,l,op={}]of fuentesDe()){if(op.solo)continue;if(op.esaab)continue;for(const q of op.sps?[secSps(c)].filter(Boolean):op.fcp?[c.marca+'|'+c.modelo.trim()]:op.fijo?[llama(l,c)]:op.suelta?[c.modelo]:[llama(l,c)+' '+LOTE[l],llama(l,c)])tareas.push(async()=>mete((await pideApi(p,q)).items,n,l))}
   const sec=seccionSaab(c);if(sec&&!fuera.includes('SE')){const baja=(r,h)=>async()=>{const j=await pideApi('sskrcat',r);mete(j.items,'Club Saab de Suecia','sv');if(h<3)for(const x of j.secciones||[])tareas.push(baja(x,h+1)),total++};tareas.push(baja(sec,1))}
   let total=tareas.length,hechas=0,mal=0,activas=0;
   await new Promise(fin=>{const sig=()=>{if(yo!==catYo)return fin();if(!tareas.length&&!activas)return fin();while(activas<5&&tareas.length){activas++;tareas.shift()().catch(()=>mal++).finally(()=>{activas--;hechas++;if(yo===catYo&&(hechas%8===0||!tareas.length))pintarCat(`Reuniendo piezas: ${hechas} de ${total} consultas, ${catIt.length} piezas.`);sig()})}};sig()});
@@ -1014,7 +1059,7 @@ $('ref').addEventListener('paste',e=>{const t=e.clipboardData?.getData('text')||
 const b0=leer('borrador',{});$('texto').value=b0.t||'';$('ref').value=b0.r||'';
 $('marcas').innerHTML=MARCAS.map(m=>`<option value="${m}">`).join('');
 $('estrellas').innerHTML=Array.from({length:12},(_,i)=>`<circle cx="${12+9*Math.sin(i*Math.PI/6)}" cy="${12-9*Math.cos(i*Math.PI/6)}" r="1.3" fill="currentColor"/>`).join('');
-pintarGaraje();pintarPaises();pintarFavs();pintarHist();
+pintarTiendas();pintarGaraje();pintarPaises();pintarFavs();pintarHist();
 if(!window.claude&&'serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

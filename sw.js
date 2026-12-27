@@ -1,5 +1,5 @@
 // Primero la red, para tener siempre la última versión; la copia solo se usa sin conexión.
-const C = 'txatarpol-5';
+const C = 'txatarpol-6';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
