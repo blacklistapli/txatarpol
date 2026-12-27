@@ -76,6 +76,48 @@ function woo(t) {
   return JSON.parse(t).map(x => ({ titulo: limpio(x.name), precio: x.prices ? num(x.prices.price / 10 ** x.prices.currency_minor_unit) : null, moneda: x.prices && x.prices.currency_code, url: x.permalink, img: x.images && x.images[0] && (x.images[0].thumbnail || x.images[0].src), vendedor: 'profesional', ref: x.sku, nota: x.is_in_stock === false ? 'agotado' : '' }));
 }
 
+// Tiendas y mercados especializados
+const attr = (h, a) => { const m = h.match(new RegExp('\\s' + a + '="([^"]*)"')); return m ? limpio(m[1]) : ''; };
+const eu = t => num(String(t || '').replace(/[^\d,.]/g, '').replace(/[.,](?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
+function teilemarkt(h) {
+  const j = bloque(h, '__NEXT_DATA__');
+  return ((j && j.props.pageProps.initialParts) || []).map(x => {
+    const i = (x.images || [])[x.primaryImageIndex || 0] || (x.images || [])[0], f = i && i.formats;
+    return { titulo: limpio(x.name), precio: num(x.price), moneda: x.currency || 'EUR', url: 'https://klassik-teilemarkt.de/parts/' + x.documentId, img: i && ((f && f.small && f.small.url) || i.url), ref: limpio(x.originalPartNumber || x.manufacturerPartNumber), ctx: limpio(x.compatibility).slice(0, 300), estado: { new: 'nuevo', nos: 'nos', used: 'usado' }[x.condition] || '' };
+  });
+}
+// La dirección de cada producto del club Saab dice para qué modelo es
+const SAABS = { 92: 'Saab 92', '93-95-96-tt': 'Saab 93 95 96', '99-90': 'Saab 99 90', '900-79-94': 'Saab 900 classic 1979-1993', '900-9-3-94-03': 'Saab 900 II 1994-2003', '9000-85-98': 'Saab 9000 1985-1998', '9-3-03-14': 'Saab 9-3 2003-2014', '9-5-98-10': 'Saab 9-5 1998-2010' };
+function sskr(h) {
+  return h.split(/<li[^>]*class="[^"]*product-item/).slice(1).map((a, i) => {
+    const c = a.slice(0, 6000), t = attr(' ' + c, 'data-title'), u = c.match(/href="(\/[^"]+)"/), g = c.match(/src="(\/images\/[^"]+)"/);
+    return t && u ? { titulo: t, precio: num(attr(' ' + c, 'data-price')), moneda: 'SEK', url: 'https://saabklubben-reservdelar.se' + u[1], img: g && 'https://saabklubben-reservdelar.se' + limpio(g[1]), ref: attr(' ' + c, 'data-artno').replace(/-(BE|SA)$/, ''), ctx: SAABS[u[1].split('/')[1]] || 'Saab', vendedor: 'profesional', estado: /begagnad/i.test(t) ? 'usado' : 'nuevo' } : null;
+  }).filter(Boolean);
+}
+function azp(h, url) {
+  return h.replace(/'/g, '"').split('<a href="/products/').slice(1).filter(a => /^[^>]*>\s*<div class="[^"]*product-panel/.test(a)).map(a => {
+    const t = a.match(/class="panel-header[^"]*"[^>]*>([\s\S]*?)<\/div>/), p = a.match(/class="panel-footer[^"]*"[^>]*>([\s\S]*?)<\/div>/), i = a.match(/src="(\/image\.php[^"]+)"/);
+    return t ? { titulo: limpio(t[1]), precio: p && eu(limpio(p[1]).split('EUR')[0]), moneda: 'EUR', url: 'https://a-zperformance.com/products/' + a.split('"')[0], img: i && 'https://a-zperformance.com' + limpio(i[1]), ctx: /900-classic/.test(url) ? 'Saab 900 classic' : 'Saab', vendedor: 'profesional', estado: 'nuevo' } : null;
+  }).filter(Boolean);
+}
+function eparts(t) {
+  return (((JSON.parse(t).resources || {}).results || {}).products || []).map(x => ({ titulo: limpio(x.title), precio: num(x.price), moneda: 'USD', url: new URL(x.url.split('?')[0], 'https://epartsland.com').href, img: x.image, vendedor: 'profesional', estado: 'usado', nota: x.available === false ? 'agotado' : '' }));
+}
+function weebly(h) {
+  return h.split('wsite-com-category-product-wrap').slice(1).map(a => {
+    const u = a.match(/href="(\/store\/[^"]+)"/), t = a.match(/category-product-name[^>]*>([\s\S]*?)<\/div>/), i = a.match(/src="(\/uploads\/[^"]+)"/), p = [...a.matchAll(/([\d.,]+)(?:&nbsp;|\s)*GBP/g)].pop();
+    return u && t ? { titulo: limpio(t[1]), precio: p && eu(p[1]), moneda: 'GBP', url: 'https://www.classicpartsshack.co.uk' + u[1], img: i && 'https://www.classicpartsshack.co.uk' + limpio(i[1]), vendedor: 'profesional', estado: /new old stock|nos\b/i.test(t[1]) ? 'nos' : '' } : null;
+  }).filter(Boolean);
+}
+function autostock(h) {
+  return h.split(/<a class="ProductCard_link[^"]*" href="/).slice(1).map(a => {
+    const k = n => { const m = a.match(new RegExp('class="ProductCard_' + n + '__[^"]*"[^>]*>([\\s\\S]*?)</(?:p|h3)>')); return m ? limpio(m[1].replace(/<!--.*?-->/g, '')) : ''; }, i = a.match(/<img src="([^"]+)"/);
+    return k('name') ? { titulo: k('name'), precio: eu(k('price')), moneda: 'EUR', url: 'https://www.ricambiautostock.it' + a.split('"')[0], img: i && 'https://www.ricambiautostock.it' + limpio(i[1]).replace('-thumb.', '-catalog.'), ref: k('code'), ctx: k('brand') + ' ' + k('meta'), vendedor: 'profesional', estado: /NOS/.test(k('badges')) ? 'nos' : '' } : null;
+  }).filter(Boolean);
+}
+const AZ = 'https://a-zperformance.com/categories/';
+const FORD = { fiesta: ['c45/Fiesta_Mk1_Parts', 'c46/Fiesta_Mk2_Parts'], escort: ['c41/a', 'c42/a', 'c43/a', 'c44/a'], capri: ['c34/a', 'c35/a', 'c36/a'], cortina: ['c37/a', 'c38/a', 'c39/a', 'c40/a'], granada: ['c51/a', 'c52/a', 'c53/a'], sierra: ['c55/a'], orion: ['c125/a'], transit: ['c48/a', 'c49/a', 'c50/a'] };
+
 const tienda = d => ({ u: q => `https://${d}/wp-json/wc/store/v1/products?per_page=40&search=${encodeURIComponent(q)}`, f: woo });
 const mercado = d => ({ u: q => `https://www.${d}/recommerce/forsale/search?q=${mas(q)}`, f: jsonld });
 const PORTALES = {
@@ -92,6 +134,17 @@ const PORTALES = {
   donedeal: { u: q => `https://www.donedeal.ie/all?words=${mas(q)}`, f: donedeal },
   lesanciennes: { u: q => `https://www.lesanciennes.com/annonces/pieces-voiture/${slug(q)}/`, f: lesanciennes },
   unedesauvee: tienda('www.unedesauvee.com'), garageretro: tienda('www.garageretroricambi.com'), ochoa: tienda('desguacesochoa.com'),
+  // Su buscador casa la frase exacta: se le pide la pieza suelta y el modelo, y la app cruza los dos
+  martorell: { u: q => [1, 2].map(n => `https://recambiosclasicos.com/wp-json/wc/store/v1/products?per_page=100&page=${n}&search=${encodeURIComponent(q)}`), f: t => woo(t).map(x => ({ ...x, nota: ['precio sin IVA', x.nota].filter(Boolean).join(', ') })), dia: true },
+  teilemarkt: { u: q => `https://klassik-teilemarkt.de/parts/search?q=${mas(q)}`, f: teilemarkt },
+  autostock: { u: q => `https://www.ricambiautostock.it/ricambi?q=${mas(q)}`, f: autostock },
+  sskr: { u: q => `https://saabklubben-reservdelar.se/search/?q=${mas(q)}`, f: sskr },
+  // Catálogo del club Saab: página de un modelo o de una sección suya, con sus subsecciones
+  sskrcat: { u: q => /^[\w-]+(\/[\w-]+)*$/.test(q) ? `https://saabklubben-reservdelar.se/${q}/` : [], f: sskr, dia: true, mas: (h, q) => [...new Set([...h.matchAll(/href="\/([\w\/-]+)\/"/g)].map(m => m[1]).filter(x => x.startsWith(q + '/') && x.split('/').length === q.split('/').length + 1))].slice(0, 30) },
+  // A-Z Performance no tiene buscador: se leen sus secciones y se filtra en la app
+  azp: { u: () => ['saab-900-classic-_-carlsson/saab-900-carlsson-_-airflow-3485', 'saab-900-classic-_-carlsson/saab-900-classic-engine-bay-3516', 'saab-900-classic-_-carlsson/saab-900-classic-engine-components-3488', 'saab-900-classic-_-carlsson/saab-900-classic-ignition-electrical-3487', 'saab-900-classic-_-carlsson/saab-900-classic-powerflex-3486', 'saab-engine-parts/saab-900-classic-3255', 'saab-intercoolers-cooling-heating/saab-900-classic-coolers-124', 'saab-body-parts-3504', 'saab-elektrical-188', 'saab-ignition-14', 'saab-gaskets-bolts-1067', 'saab-oem-brakes-57', 'saab-valves-sensors-76'].map(x => AZ + x + '.html'), f: azp, dia: true },
+  epartsland: { u: q => `https://epartsland.com/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10`, f: eparts },
+  partsshack: { u: q => (FORD[Object.keys(FORD).find(k => q.toLowerCase().includes(k))] || []).map(x => `https://www.classicpartsshack.co.uk/store/${x}.html`), f: weebly, dia: true },
 };
 
 // eBay: API oficial, opcional. Necesita EBAY_ID y EBAY_SECRET en la configuración de Vercel.
@@ -116,18 +169,30 @@ module.exports = async (req, res) => {
   const e = /^ebay-(ES|FR|DE|IT|GB|NL|BE|AT|CH|PL|IE)$/.exec(p);
   if (!q || !(e || Object.hasOwn(PORTALES, p))) return enviar(400, { error: 'Faltan datos' });
   try {
-    let items;
+    let items, secciones, dia = false;
     if (e) items = await ebay(q, 'EBAY_' + e[1]);
     else {
-      const s = PORTALES[p];
-      const r = await fetch(s.u(q), { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Txatarpol/1.0; +https://github.com/blacklistapli/txatarpol)', Accept: 'text/html,application/json', 'Accept-Language': 'en,es;q=0.8' } });
-      if (r.status === 404) items = [];
-      else if (!r.ok) return enviar(502, { error: [401, 403, 429].includes(r.status) ? 'no deja leer ahora' : 'error ' + r.status });
-      else items = s.f(await r.text());
+      const s = PORTALES[p], us = [].concat(s.u(q)), bien = [], cola = [...us]; let mal = 0;
+      dia = !!s.dia;
+      const leer = async () => {
+        let d; while ((d = cola.shift())) {
+          try {
+            const r = await fetch(d, { signal: AbortSignal.timeout(us.length > 1 ? 9000 : 20000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Txatarpol/1.0; +https://github.com/blacklistapli/txatarpol)', Accept: 'text/html,application/json', 'Accept-Language': 'en,es;q=0.8' } });
+            if (r.status === 404) { bien.push([]); continue; }
+            if (!r.ok) { mal = r.status; continue; }
+            const h = await r.text(); bien.push(s.f(h, d)); if (s.mas) secciones = s.mas(h, q);
+          } catch (x) { if (us.length === 1) throw x; mal = mal || 1; }
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, leer));
+      if (us.length && !bien.length) return enviar(502, { error: [401, 403, 429].includes(mal) ? 'no deja leer ahora' : mal > 1 ? 'error ' + mal : 'no responde' });
+      if (mal) dia = false;
+      items = bien.flat();
     }
     // La copia guardada media hora evita repetir la misma consulta al portal
-    res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
-    enviar(200, { items: items.filter(x => x.titulo && /^https:\/\//.test(x.url || '')).slice(0, 60) });
+    res.setHeader('Cache-Control', dia ? 'public, s-maxage=86400, stale-while-revalidate=86400' : 'public, s-maxage=1800, stale-while-revalidate=3600');
+    const ya = new Set();
+    enviar(200, { items: items.filter(x => x.titulo && /^https:\/\//.test(x.url || '') && !ya.has(x.url) && ya.add(x.url)).slice(0, dia ? 500 : 60), secciones });
   } catch (x) {
     enviar(x.code === 501 ? 501 : 502, { error: x.code === 501 ? x.message : x.name === 'TimeoutError' ? 'tarda demasiado' : 'ha cambiado el formato o no responde' });
   }

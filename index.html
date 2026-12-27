@@ -58,6 +58,8 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 <img id="mFoto0" class="cochefoto" alt="" hidden>
 <button class="plate" id="matricula" aria-label="Cambiar o editar vehículo"><i aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" id="estrellas"></svg></i><span><b id="mNombre">Elige coche</b><small id="mDatos">Toca para añadir tu vehículo</small></span></button>
 <div class="scroll" id="garaje"></div>
+<button class="line" id="bCat" style="width:100%">Ver piezas de mi coche con fotos</button>
+<section id="secCat" hidden></section>
 
 <label for="texto">¿Qué pieza buscas?</label>
 <textarea id="texto" placeholder="Ej.: piloto trasero derecho, carrocería de 3 puertas"></textarea>
@@ -66,11 +68,18 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 <div class="row" style="margin-top:12px"><button class="line" id="bCam">Hacer foto</button><button class="line" id="bGal">Elegir foto</button></div>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fGal" accept="image/*" multiple hidden>
 <div class="fotos" id="fotos"></div>
+<div id="recon" hidden><h3 id="recT">Pieza de la foto</h3><p class="mut" id="recE" role="status"></p><div class="opc" id="recL"></div><div class="row" style="margin-top:10px"><button class="line" id="recB">Reconocer otra vez</button><button class="line" id="recG">Preguntar a Gemini</button></div></div>
 <details><summary id="sumPaises">Países: toda Europa</summary><div class="scroll" id="paises" style="flex-wrap:wrap"></div></details>
 <button class="red" id="buscar">Buscar en Europa</button>
 <p class="mut" id="estado" role="status"></p>
 
 <style>
+#recon{background:var(--up);border-radius:14px;padding:16px;margin-top:14px}
+.opc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.opc button{background:var(--ink);color:var(--bg)}.opc button.n{background:none;color:var(--ink);border:1.5px solid var(--ink)}
+.nuevo{display:inline-block;background:var(--ok);color:#06240f;border-radius:6px;padding:1px 7px;font-size:15px}
+.rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.rej button,.rej a{display:block;padding:0;text-align:left;background:var(--up);border-radius:12px;overflow:hidden;text-decoration:none;font-weight:600}
+.rej img,.rej i{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#0a1845}.rej span{display:block;padding:8px 10px;line-height:1.25;font-size:15px}.rej small{display:block;color:var(--mut);font-weight:500;font-size:14px}
 #ident{background:var(--up);border-radius:14px;padding:16px;margin-top:20px}
 .refs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.refs span{border:1.5px solid var(--line);border-radius:8px;padding:3px 9px;font-size:14px}
 .term{display:grid;grid-template-columns:86px 1fr;gap:8px;align-items:center;margin:6px 0}.term label{margin:0}
@@ -98,7 +107,8 @@ summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::be
 <h2>Anuncios encontrados</h2>
 <p id="resumen" role="status"></p><details id="detZonas"><summary>Sitios consultados</summary><div id="zonas"></div></details>
 <button class="line" id="parar" hidden style="margin-top:10px">Parar</button>
-<div class="row" id="filtros" hidden><div><label for="orden">Ordenar</label><select id="orden"><option value="c">Compatibilidad</option><option value="p">Precio, aproximado</option></select></div><div><label for="vend">Vendedor</label><select id="vend"><option value="">Todos</option><option value="particular">Particulares</option><option value="profesional">Profesionales</option></select></div></div>
+<div class="row" id="filtros" hidden><div><label for="orden">Ordenar</label><select id="orden"><option value="c">Compatibilidad</option><option value="p">Precio, aproximado</option></select></div><div><label for="vend">Mostrar</label><select id="vend"><option value="">Todos</option><option value="particular">Particulares</option><option value="profesional">Profesionales</option><option value="nos">Solo sin estrenar</option></select></div></div>
+<div id="refsV" hidden><p class="mut">Números de recambio que salen en estos anuncios. Comprueba que es el tuyo y toca para buscarlo en todos los sitios:</p><div class="scroll" id="refsL"></div></div>
 <div id="anuncios"></div><details id="detMas" hidden><summary id="sumMas"></summary><div id="anuncios2"></div></details>
 <details id="otras" hidden><summary>Otras páginas consultadas</summary><div id="otrasL"></div></details>
 </section>
@@ -250,34 +260,78 @@ const ZONAS=[
 {n:'Europa del Este',c:['PL','CZ','HU','RO'],d:'allegro.pl, olx.pl, bazos.cz, jofogas.hu, olx.ro'}];
 /* Piezas habituales, para que funcione sin IA */
 const L=['es','pt','fr','de','it','nl','en','sv','da','no','fi','pl','cs','hu','ro'];
+/* claves en español | nombre en 15 idiomas, con sinónimos tras / | cómo se describe en una foto | grupo | posición */
+const GRUPOS={luz:'Luces',car:'Carrocería',int:'Interior',mot:'Motor',ele:'Electricidad',tra:'Transmisión',sus:'Frenos, dirección y suspensión'};
 const DIC=[
-['piloto trasero|faro trasero|luz trasera','piloto trasero|farolim traseiro|feu arrière|Rücklicht|fanale posteriore|achterlicht|tail light|baklykta|baglygte|baklykt|takavalo|lampa tylna|zadní světlo|hátsó lámpa|stop spate'],
-['faro|optica|faros','faro delantero|farol|phare|Scheinwerfer|faro anteriore|koplamp|headlight|strålkastare|forlygte|frontlykt|ajovalo|reflektor|světlomet|fényszóró|far'],
-['intermitente','intermitente|pisca|clignotant|Blinker|freccia|knipperlicht|indicator|blinkers|blinklys|blinklys|vilkku|kierunkowskaz|blinkr|irányjelző|semnalizare'],
-['parachoques|paragolpes','paragolpes|para-choques|pare-chocs|Stoßstange|paraurti|bumper|bumper|stötfångare|kofanger|støtfanger|puskuri|zderzak|nárazník|lökhárító|bara protectie'],
-['aleta|guardabarros','aleta|guarda-lamas|aile|Kotflügel|parafango|spatbord|wing|skärm|skærm|skjerm|lokasuoja|błotnik|blatník|sárvédő|aripa'],
-['capo','capó|capô|capot|Motorhaube|cofano|motorkap|bonnet|motorhuv|motorhjelm|panser|konepelti|maska|kapota|motorháztető|capota'],
-['puerta','puerta|porta|portière|Tür|portiera|portier|door|dörr|dør|dør|ovi|drzwi|dveře|ajtó|usa'],
-['parrilla|calandra','calandra|grelha|calandre|Kühlergrill|griglia|grille|grille|grill|grill|grill|maski|atrapa|maska chladiče|hűtőrács|grila'],
-['aleron|spoiler','alerón|spoiler|becquet|Spoiler|spoiler|spoiler|spoiler|spoiler|spoiler|spoiler|spoileri|spoiler|spoiler|spoiler|spoiler'],
-['retrovisor|espejo','retrovisor|retrovisor|rétroviseur|Außenspiegel|specchietto|buitenspiegel|mirror|backspegel|sidespejl|sidespeil|sivupeili|lusterko|zrcátko|visszapillantó|oglinda'],
-['llanta|llantas','llantas|jantes|jantes|Felgen|cerchi|velgen|wheels|fälgar|fælge|felger|vanteet|felgi|kola|felni|jante'],
-['volante','volante|volante|volant|Lenkrad|volante|stuur|steering wheel|ratt|rat|ratt|ohjauspyörä|kierownica|volant|kormány|volan'],
-['asiento|asientos','asientos|bancos|sièges|Sitze|sedili|stoelen|seats|säten|sæder|seter|istuimet|fotele|sedadla|ülés|scaune'],
-['salpicadero|tablero','salpicadero|tablier|tableau de bord|Armaturenbrett|cruscotto|dashboard|dashboard|instrumentbräda|instrumentbræt|dashbord|kojelauta|deska rozdzielcza|palubní deska|műszerfal|plansa bord'],
-['cuadro|cuadro de instrumentos|velocimetro|relojes','cuadro de instrumentos|quadrante|compteur|Kombiinstrument|strumentazione|tellerunit|instrument cluster|instrumentkluster|kombiinstrument|instrumentpanel|mittaristo|licznik|přístrojovka|műszeregység|ceasuri bord'],
-['turbo|turbocompresor','turbo|turbo|turbo|Turbolader|turbina|turbo|turbocharger|turbo|turbo|turbo|turbo|turbosprężarka|turbo|turbó|turbina'],
-['carburador','carburador|carburador|carburateur|Vergaser|carburatore|carburateur|carburettor|förgasare|karburator|forgasser|kaasutin|gaźnik|karburátor|karburátor|carburator'],
-['culata','culata|cabeça de motor|culasse|Zylinderkopf|testata|cilinderkop|cylinder head|topplock|topstykke|topplokk|sylinterinkansi|głowica|hlava válců|hengerfej|chiulasa'],
-['caja de cambios|cambio','caja de cambios|caixa de velocidades|boîte de vitesses|Getriebe|cambio|versnellingsbak|gearbox|växellåda|gearkasse|girkasse|vaihdelaatikko|skrzynia biegów|převodovka|váltó|cutie viteze'],
-['motor de arranque|arranque','motor de arranque|motor de arranque|démarreur|Anlasser|motorino avviamento|startmotor|starter motor|startmotor|starter|startmotor|starttimoottori|rozrusznik|startér|önindító|electromotor'],
-['alternador','alternador|alternador|alternateur|Lichtmaschine|alternatore|dynamo|alternator|generator|generator|dynamo|laturi|alternator|alternátor|generátor|alternator'],
-['radiador','radiador|radiador|radiateur|Kühler|radiatore|radiateur|radiator|kylare|køler|radiator|jäähdytin|chłodnica|chladič|hűtő|radiator'],
-['motor','motor|motor|moteur|Motor|motore|motor|engine|motor|motor|motor|moottori|silnik|motor|motor|motor'],
-['escape|colector','escape|escape|échappement|Auspuff|scarico|uitlaat|exhaust|avgassystem|udstødning|eksos|pakoputki|wydech|výfuk|kipufogó|evacuare'],
-['pinza|freno|frenos','pinza de freno|pinça de travão|étrier de frein|Bremssattel|pinza freno|remklauw|brake caliper|bromsok|bremsekaliber|bremsekaliper|jarrusatula|zacisk hamulcowy|brzdový třmen|féknyereg|etrier'],
-['moldura|embellecedor','moldura|friso|baguette|Zierleiste|modanatura|sierlijst|trim|list|pynteliste|pyntelist|lista|listwa|lišta|díszléc|ornament']
-].map(([k,t])=>[k.split('|'),t.split('|')]);
+['piloto trasero|faro trasero|luz trasera|piloto|pilotos','piloto trasero/faro trasero/piloto|farolim traseiro/farol traseiro/farolim|feu arrière/feux arrière/feux ar|Rücklicht/Rückleuchte/Heckleuchte|fanale posteriore/fanalino/fanali posteriori|achterlicht|tail light/taillight/rear light|baklykta/baklampa/bakljus|baglygte|baklykt/baklys|takavalo|lampa tylna/lampa tył|zadní světlo|hátsó lámpa|stop spate/tripla','tail light','luz','t'],
+['faro|optica|faros|faro delantero','faro delantero/óptica|farol/ótica|phare/optique|Scheinwerfer|faro anteriore/faro|koplamp|headlight/headlamp|strålkastare|forlygte|frontlykt/hovedlykt|ajovalo|reflektor/lampa przód|světlomet|fényszóró|far','headlight','luz','d'],
+['intermitente|intermitentes','intermitente|pisca|clignotant|Blinker|freccia/indicatore|knipperlicht/richtingaanwijzer|indicator/turn signal|blinkers|blinklys/blinklygte|blinklys|vilkku|kierunkowskaz|blinkr|irányjelző/index|semnalizare','orange turn signal light lens','luz'],
+['antiniebla','antiniebla|farol de nevoeiro|antibrouillard|Nebelscheinwerfer/Nebelschlussleuchte|fendinebbia|mistlamp|fog light/foglight|dimljus|tågelygte|tåkelys|sumuvalo|halogen/przeciwmgłowe|mlhovka|ködlámpa|proiector ceata','fog light','luz'],
+['parachoques|paragolpes','paragolpes/parachoques|para-choques|pare-chocs/pare-choc|Stoßstange|paraurti|bumper|bumper|stötfångare/kofångare|kofanger|støtfanger|puskuri|zderzak|nárazník|lökhárító|bara protectie','bumper','car'],
+['aleta|guardabarros|aletas','aleta/guardabarros|guarda-lamas|aile|Kotflügel|parafango|spatbord/voorscherm|wing/fender|skärm/framskärm|skærm|skjerm|lokasuoja|błotnik|blatník|sárvédő|aripa','fender','car'],
+['capo','capó|capô|capot|Motorhaube|cofano|motorkap|bonnet/hood|motorhuv|motorhjelm/kølerhjelm|panser|konepelti|maska|kapota|motorháztető|capota','hood','car'],
+['puerta|puertas','puerta|porta|portière/porte|Tür|portiera/porta|portier/deur|door|dörr|dør|dør|ovi|drzwi|dveře|ajtó|usa/portiera','door','car'],
+['porton|maletero','portón/maletero|mala/porta-bagagens|hayon/malle|Heckklappe/Kofferraumdeckel|portellone/baule|achterklep/kofferklep|tailgate/boot lid|baklucka|bagklap/bagagerumsklap|bakluke|takaluukku|klapa tylna/klapa bagażnika|kufr/víko kufru|csomagtérajtó|haion','tailgate','car','t'],
+['parrilla|calandra','calandra/parrilla|grelha|calandre|Kühlergrill/Grill|griglia/mascherina/calandra|grille|grille|grill|grill|grill|maski|atrapa/grill|maska chladiče|hűtőrács|grila','front grille','car','d'],
+['aleron|spoiler','alerón/spoiler|spoiler/aileron|becquet/aileron|Spoiler|spoiler/alettone|spoiler|spoiler|spoiler|spoiler|spoiler|spoileri|spoiler|spoiler|spoiler|spoiler/eleron','spoiler','car'],
+['retrovisor|espejo|retrovisores','retrovisor/espejo|retrovisor/espelho|rétroviseur/retro|Außenspiegel/Spiegel|specchietto/specchio|buitenspiegel/spiegel|mirror|backspegel|sidespejl|sidespeil/speil|sivupeili/peili|lusterko|zrcátko|visszapillantó/tükör|oglinda','side mirror','car'],
+['luna|cristal|parabrisas|ventanilla','cristal/luna/parabrisas|vidro/para-brisas|vitre/pare-brise|Scheibe/Windschutzscheibe|vetro/parabrezza|ruit/voorruit|window glass/windscreen|ruta/vindruta|rude/forrude|rute/frontrute|lasi/tuulilasi|szyba|sklo|szélvédő/üveg|geam/parbriz','windshield glass','car'],
+['junta de puerta|goma|gomas|burlete','goma/burlete|borracha/vedante|joint de porte/joint de|Dichtung/Türdichtung|guarnizione|rubber/deurrubber|rubber seal/weatherstrip/seal|tätningslist/tätning|tætningsliste|tetningslist|tiiviste|uszczelka|těsnění|gumitömítés|cheder','rubber seal','car'],
+['moldura|embellecedor|molduras','moldura/embellecedor|friso|baguette/moulure|Zierleiste|modanatura/profilo|sierlijst|trim/moulding|list/sidolist|pynteliste/liste|pyntelist|lista|listwa|lišta|díszléc|ornament','trim molding','car'],
+['emblema|insignia|anagrama','emblema/insignia|emblema/símbolo|emblème/sigle/monogramme|Emblem/Schriftzug|stemma/scritta/fregio|embleem|badge/emblem|emblem/märke|emblem|emblem|merkki|emblemat/znaczek|znak|embléma|emblema/sigla','badge emblem','car'],
+['manilla|tirador|maneta','manilla/tirador/maneta|puxador/manípulo|poignée|Türgriff/Griff|maniglia|deurgreep/handgreep|door handle/handle|dörrhandtag/handtag|dørhåndtag/håndtag|dørhåndtak|kahva|klamka|klika|kilincs|maner','door handle','car'],
+['antena','antena|antena|antenne|Antenne|antenna|antenne|antenna/aerial|antenn|antenne|antenne|antenni|antena|anténa|antenna|antena','antenna','car'],
+['enganche|bola de remolque','enganche/bola de remolque|gancho de reboque|attelage|Anhängerkupplung|gancio traino|trekhaak|tow bar|dragkrok|anhængertræk|tilhengerfeste|vetokoukku|hak holowniczy|tažné zařízení|vonóhorog|carlig remorcare','tow bar','car'],
+['llanta|llantas','llantas|jantes|jantes/jante|Felgen/Alufelgen|cerchi/cerchio|velgen|wheels/alloy|fälgar|fælge/alufælge|felger|vanteet/vanne|felgi|kola/disky|felni|jante','alloy wheel','car'],
+['tapacubos|embellecedor de rueda','tapacubos|tampões|enjoliveur|Radkappe/Radzierblende|copricerchio/borchia|wieldop|hubcap/wheel trim/wheel cap|navkapsel/hjulsida|hjulkapsel|hjulkapsel|pölykapseli|kołpak|poklice|dísztárcsa|capac roata','hubcap','car'],
+['volante','volante|volante|volant|Lenkrad|volante|stuur|steering wheel|ratt|rat|ratt|ohjauspyörä/ratti|kierownica|volant|kormány|volan','steering wheel','int'],
+['asiento|asientos|tapiceria','asientos/tapicería|bancos/estofos|sièges/siège/sellerie|Sitze/Sitz|sedili/sedile|stoelen/stoel|seats/seat|säten/stol|sæder/indtræk|seter/sete|istuimet/penkit|fotele/fotel|sedadla|ülés|scaune','car seat','int'],
+['salpicadero|tablero','salpicadero|tablier|tableau de bord/planche de bord|Armaturenbrett|cruscotto/plancia|dashboard|dashboard/dash|instrumentbräda/instrumentpanel|instrumentbræt|dashbord|kojelauta|deska rozdzielcza|palubní deska|műszerfal|plansa bord','car dashboard','int'],
+['cuadro|cuadro de instrumentos|velocimetro|relojes|cuentakilometros|reloj','cuadro de instrumentos/velocímetro/relojes|quadrante/conta-quilómetros|compteur/combiné|Kombiinstrument/Tacho|strumentazione/quadro strumenti/contachilometri|tellerunit/tellerklok/kilometerteller|instrument cluster/speedometer/gauge|instrumentkluster/hastighetsmätare/instrument|kombiinstrument/speedometer|instrumentpanel/speedometer|mittaristo|licznik/zegary|přístrojovka/tachometr|műszeregység/óra|ceasuri bord','instrument cluster gauges','int'],
+['radio|autorradio','radio/autorradio|rádio/auto-rádio|autoradio|Autoradio/Radio|autoradio|autoradio/radio|radio|bilradio/bilstereo|bilradio|bilradio|radio/autoradio|radio|autorádio|rádió/magnó|radio casetofon','car radio','int'],
+['parasol','parasol|pala de sol|pare-soleil|Sonnenblende|parasole/aletta parasole|zonneklep|sun visor|solskydd|solskærm|solskjerm|häikäisysuoja|osłona przeciwsłoneczna|sluneční clona|napellenző|parasolar','sun visor','int'],
+['elevalunas','elevalunas|elevador de vidro|lève-vitre|Fensterheber|alzacristallo/alzavetro|raammechanisme/raamopener|window regulator|fönsterhiss|vinduesoptræk/rudehejs|vindusheis|lasinnostin|podnośnik szyby|stahování oken|ablakemelő|macara geam','window regulator','int'],
+['pomo|palanca de cambios','pomo/palanca de cambios|manete de velocidades/punho|pommeau/levier de vitesse|Schaltknauf/Schalthebel|pomello/leva cambio|pookknop/versnellingspook|gear knob/shift knob|växelspaksknopp/växelspak|gearknop/gearstang|girknott/girspak|vaihdekeppi|gałka/lewarek|řadicí páka|váltógomb|schimbator viteze','gear shift knob','int'],
+['guantera|consola|bandeja|panel de puerta','consola/guantera/panel de puerta|consola/porta-luvas|console/boîte à gants/panneau de porte|Mittelkonsole/Handschuhfach/Türverkleidung|console/cassetto/pannello porta|middenconsole/dashboardkastje/deurpaneel|console/glove box/door card|mittkonsol/handskfack/dörrsida|midterkonsol/handskerum/dørbeklædning|midtkonsoll/hanskerom/dørtrekk|keskikonsoli/oviverhoilu|konsola/schowek/boczek|konzole/čalounění dveří|konzol/kárpit|consola/tapiterie usa','interior plastic console panel','int'],
+['cinturon|cinturones','cinturón|cinto de segurança|ceinture|Sicherheitsgurt/Gurt|cintura di sicurezza/cinture|veiligheidsgordel/gordel|seat belt|säkerhetsbälte/bilbälte|sikkerhedssele/sele|sikkerhetsbelte|turvavyö|pas bezpieczeństwa/pasy|bezpečnostní pás|biztonsági öv|centura','seat belt','int'],
+['turbo|turbocompresor','turbo/turbocompresor|turbo|turbo|Turbolader|turbina/turbocompressore|turbolader/turbo|turbocharger|turboaggregat|turbolader|turbolader|turboahdin|turbosprężarka|turbodmychadlo|turbófeltöltő|turbosuflanta','turbocharger','mot'],
+['intercooler','intercooler|intercooler|intercooler/échangeur|Ladeluftkühler/Intercooler|intercooler|intercooler|intercooler|laddluftkylare/intercooler|intercooler|intercooler|välijäähdytin|intercooler|intercooler|intercooler|intercooler','intercooler','mot'],
+['carburador|carburadores','carburador|carburador|carburateur|Vergaser|carburatore|carburateur|carburettor/carburetor/carb|förgasare|karburator|forgasser|kaasutin|gaźnik|karburátor|karburátor|carburator','carburetor','mot'],
+['inyector|inyeccion|inyectores','inyector/inyección|injetor/injeção|injecteur/injection|Einspritzdüse/Einspritzung|iniettore/iniezione|injector/verstuiver|injector/injection|insprutare/spridare/insprutning|indsprøjtning/dyse|innsprøytning/dyse|suutin|wtryskiwacz/wtrysk|vstřikovač|injektor|injector','fuel injectors','mot'],
+['culata','culata|cabeça de motor/cabeça do motor|culasse|Zylinderkopf|testata|cilinderkop|cylinder head|topplock|topstykke|topplokk|sylinterinkansi/kansi|głowica|hlava válců|hengerfej|chiulasa','engine cylinder head','mot'],
+['tapa de balancines|carter','tapa de balancines/cárter|tampa de válvulas/cárter|cache culbuteur/carter|Ventildeckel/Ölwanne|coperchio valvole/coppa olio|kleppendeksel/carterpan|valve cover/rocker cover/oil pan|ventilkåpa/oljetråg|ventildæksel/bundkar|ventildeksel/bunnpanne|venttiilikoppa/öljypohja|pokrywa zaworów/miska olejowa|víko ventilů|szelepfedél|capac culbutori/baie ulei','engine valve cover','mot'],
+['junta|juntas','juego de juntas/juntas|juntas de motor/junta|pochette de joints/joint de culasse|Dichtungssatz/Zylinderkopfdichtung|serie guarnizioni/guarnizioni|pakkingset/koppakking|gasket|packningssats/packning|pakningssæt/pakning|pakningssett/pakning|tiivistesarja|zestaw uszczelek|sada těsnění|tömítéskészlet|set garnituri','engine gasket','mot'],
+['bomba de agua','bomba de agua|bomba de água|pompe à eau|Wasserpumpe|pompa acqua|waterpomp|water pump|vattenpump|vandpumpe|vannpumpe|vesipumppu|pompa wody|vodní čerpadlo|vízpumpa|pompa apa','water pump','mot'],
+['bomba de gasolina|bomba de combustible|aforador|deposito','bomba de gasolina/aforador/depósito|bomba de combustível/bomba de gasolina|pompe à essence/réservoir|Kraftstoffpumpe/Benzinpumpe/Tank|pompa benzina/serbatoio|brandstofpomp/benzinepomp/tank|fuel pump/fuel tank|bränslepump/bensinpump/tank|benzinpumpe/brændstofpumpe|bensinpumpe/drivstoffpumpe|polttoainepumppu|pompa paliwa|palivové čerpadlo|benzinpumpa/üzemanyagpumpa|pompa benzina','fuel pump','mot'],
+['radiador','radiador|radiador|radiateur|Kühler/Wasserkühler|radiatore|radiateur|radiator|kylare|køler|radiator|jäähdytin|chłodnica|chladič|hűtő|radiator','radiator','mot'],
+['ventilador|electroventilador','electroventilador/ventilador|ventoinha/electroventilador|ventilateur|Lüfter/Kühlerlüfter|elettroventola/ventola|ventilator|cooling fan/fan|kylfläkt/fläkt|køleventilator/blæser|vifte|tuuletin|wentylator|ventilátor|ventilátor|ventilator','radiator cooling fan','mot'],
+['manguito|manguera|tubo','manguito/manguera|mangueira/tubo|durite|Schlauch/Kühlerschlauch|manicotto/tubo|slang|hose|slang|slange|slange|letku|wąż/przewód|hadice|cső|furtun','rubber hose','mot'],
+['correa|distribucion|cadena','correa/kit distribución|correia/kit distribuição|courroie/distribution|Zahnriemen/Steuerkette/Keilriemen|cinghia/distribuzione/catena|distributieriem/distributieketting|timing belt/timing chain|kamrem/kamkedja|tandrem/knastkæde|registerreim|jakohihna/jakoketju|pasek rozrządu/rozrząd|rozvody|vezérlés/szíj|distributie/curea','timing belt','mot'],
+['escape|silencioso','escape|escape/panela|échappement/pot d\'échappement/silencieux|Auspuff/Endschalldämpfer|scarico/marmitta|uitlaat|exhaust/muffler/silencer|avgassystem/avgasrör/ljuddämpare|udstødning|eksos/eksosanlegg|pakoputki/äänenvaimennin|wydech/tłumik|výfuk|kipufogó|evacuare/toba','exhaust muffler','mot'],
+['colector','colector de escape/colector|coletor/colector|collecteur|Krümmer/Abgaskrümmer|collettore|spruitstuk|manifold|grenrör|manifold/grenrør|manifold|pakosarja/imusarja|kolektor|svody|leömlő|galerie evacuare','exhaust manifold','mot'],
+['motor','motor|motor|moteur|Motor/Motorblock|motore/monoblocco|motorblok/motor|engine|motor/motorblock|motor|motor|moottori|silnik|motor|motor|motor','engine block','mot'],
+['motor de arranque|arranque','motor de arranque|motor de arranque|démarreur|Anlasser|motorino avviamento/motorino|startmotor|starter motor/starter|startmotor|starter|starter|starttimoottori/startti|rozrusznik|startér|önindító|electromotor','starter motor','ele'],
+['alternador','alternador|alternador|alternateur|Lichtmaschine/Generator|alternatore|dynamo/alternator|alternator|generator|generator/dynamo|dynamo/generator|laturi|alternator|alternátor|generátor|alternator','alternator','ele'],
+['bobina|encendido|cassette','bobina de encendido/bobina/encendido|bobina de ignição/ignição|bobine/allumage|Zündspule/Zündung/Zündkassette|bobina/accensione|bobine/ontsteking|ignition coil/ignition cassette/ignition|tändspole/tändkassett/tändning|tændspole/tænding|tennspole/tenning|sytytyspuola/sytytys|cewka/zapłon|zapalovací cívka/zapalování|gyújtótrafó/gyújtás|bobina inductie/aprindere','ignition coil','ele'],
+['distribuidor|delco','distribuidor/delco|distribuidor|allumeur/delco|Zündverteiler/Verteiler|spinterogeno/calotta|stroomverdeler/verdeler|distributor|strömfördelare/fördelare|strømfordeler|fordeler|virranjakaja|aparat zapłonowy|rozdělovač|gyújtáselosztó|delcou','ignition distributor','ele'],
+['centralita|ecu|unidad de control','centralita/unidad de control|centralina/módulo|calculateur/boîtier|Steuergerät|centralina|regeleenheid/computer|ecu/control unit/module|styrenhet/styrdon|styreenhed|styreenhet|ohjainlaite/ohjausyksikkö|sterownik/moduł|řídicí jednotka|vezérlő|calculator','electronic control unit box','ele'],
+['interruptor|mando|conmutador|boton|palanca de luces','interruptor/mando/conmutador|interruptor/comutador|commodo/interrupteur/bouton|Schalter|interruttore/devioluci/pulsante|schakelaar|switch|strömbrytare/brytare/reglage|kontakt/afbryder|bryter|katkaisin/kytkin|przełącznik/włącznik|přepínač/spínač|kapcsoló|comutator/buton','dashboard switch button','ele'],
+['rele|fusibles|caja de fusibles','relé/caja de fusibles|relé/caixa de fusíveis|relais/boîte à fusibles|Relais/Sicherungskasten|relè/scatola fusibili|relais/zekeringkast|relay/fuse box|relä/säkringsdosa|relæ/sikringsdåse|relé/sikringsboks|rele/sulakerasia|przekaźnik/bezpieczniki|relé/pojistková skříňka|relé/biztosítéktábla|releu/tablou sigurante','relay','ele'],
+['limpiaparabrisas|motor limpiaparabrisas|limpia','limpiaparabrisas/motor limpia|limpa para-brisas/motor limpa|essuie-glace/essuie glace|Wischermotor/Scheibenwischer|tergicristallo|ruitenwisser/wissermotor|wiper|torkarmotor/vindrutetorkare/torkare|viskermotor/vinduesvisker|vindusvisker/viskermotor|pyyhkijä|wycieraczka/wycieraczki|stěrač|ablaktörlő|stergator','windshield wiper motor','ele'],
+['sensor|sonda|caudalimetro','sensor/sonda/caudalímetro|sensor/caudalímetro/sonda|capteur/débitmètre/sonde|Sensor/Luftmassenmesser/Fühler|sensore/debimetro/sonda|sensor/luchtmassameter|sensor/air flow meter/mass air flow|givare/luftmassemätare/sensor|føler/luftmassemåler|føler/luftmassemåler|anturi/ilmamassamittari|czujnik/przepływomierz|čidlo/snímač/váha vzduchu|jeladó/szenzor|senzor/debitmetru','sensor','ele'],
+['cableado|instalacion electrica|mazo','cableado/instalación eléctrica|cablagem/instalação elétrica|faisceau|Kabelbaum|cablaggio/impianto elettrico|kabelboom|wiring loom/wiring harness/harness|kabelstam/kabelhärva|ledningsnet|ledningsnett|johtosarja|wiązka/instalacja elektryczna|kabeláž/svazek|kábelköteg|instalatie electrica','wiring harness','ele'],
+['bombin|cerradura|llave|clausor','bombín/cerradura/clausor|fechadura/canhão/ignição|serrure/neiman/barillet|Zündschloss/Türschloss/Schloss|serratura/blocchetto/nottolino|slot/contactslot|lock/ignition switch/key|lås/tändningslås|lås/tændingslås|lås/tenningslås|lukko/virtalukko|zamek/stacyjka|zámek/spínací skříňka|zár/gyújtáskapcsoló|broasca/contact','key and lock cylinder','ele'],
+['bocina|claxon','bocina/claxon|buzina|klaxon/avertisseur|Hupe/Horn|clacson|claxon|horn|signalhorn/tuta|horn|horn|äänitorvi|klakson|klakson|kürt|claxon','car horn','ele'],
+['caja de cambios|cambio','caja de cambios|caixa de velocidades|boîte de vitesses/boite de vitesse/boite vitesse|Getriebe|cambio|versnellingsbak|gearbox/transmission|växellåda|gearkasse|girkasse/girkasse|vaihdelaatikko|skrzynia biegów/skrzynia|převodovka|váltó|cutie viteze','gearbox transmission','tra'],
+['embrague','embrague|embraiagem|embrayage|Kupplung|frizione|koppeling|clutch|koppling/lamell|kobling|clutch/kobling|kytkin|sprzęgło|spojka|kuplung|ambreiaj','clutch disc','tra'],
+['palier|transmision|homocinetica|semieje','palier/transmisión/homocinética|transmissão/homocinética|cardan/transmission|Antriebswelle/Gelenkwelle|semiasse/giunto|aandrijfas/homokineet|driveshaft/cv joint|drivaxel/drivknut|drivaksel/drivled|drivaksel/drivledd|vetoakseli|półoś/przegub|poloosa/homokinetický|féltengely|planetara','driveshaft','tra'],
+['pinza|freno|frenos|disco|discos|pastillas','pinza de freno/discos de freno/freno|pinça de travão/discos/travão|étrier/disque de frein/freins|Bremssattel/Bremsscheiben/Bremse|pinza freno/dischi freno/freni|remklauw/remschijven/rem|brake|bromsok/bromsskivor/broms|bremsekaliber/bremseskiver/bremse|bremsekaliper/bremseskiver/bremse|jarrusatula/jarrulevyt/jarru|zacisk hamulcowy/tarcze/hamulce|brzdový třmen/brzdy|féknyereg/fék|etrier/frana','brake caliper','sus'],
+['bomba de freno|servofreno','bomba de freno/servofreno|bomba de travões/servofreio|maître-cylindre/servofrein|Hauptbremszylinder/Bremskraftverstärker|pompa freni/servofreno|hoofdremcilinder/rembekrachtiger|master cylinder/brake servo|huvudcylinder/bromsservo|hovedcylinder/bremseforstærker|hovedsylinder/bremseservo|jarrupääsylinteri/jarrutehostin|pompa hamulcowa/serwo|brzdový válec/posilovač|főfékhenger/fékrásegítő|pompa frana/servofrana','brake master cylinder','sus'],
+['cremallera|direccion|bomba de direccion','cremallera de dirección/bomba de dirección|caixa de direção/cremalheira|crémaillère/direction assistée|Lenkgetriebe/Servopumpe|scatola sterzo/scatola guida/idroguida|stuurhuis/stuurbekrachtiging|steering rack/power steering|styrväxel/servopump|styretøj/tandstang/servopumpe|styresnekke/tannstang/servopumpe|ohjausvaihde/hammastanko|przekładnia kierownicza/maglownica|řízení|kormánymű/szervó|caseta directie/pompa servo','steering rack','sus'],
+['amortiguador|amortiguadores','amortiguadores|amortecedores|amortisseurs/amortisseur|Stoßdämpfer|ammortizzatori/ammortizzatore|schokdempers/schokbreker|shock absorber/shocks/dampers|stötdämpare|støddæmper|støtdemper|iskunvaimennin/iskarit|amortyzator/amortyzatory|tlumič|lengéscsillapító|amortizor','shock absorber','sus'],
+['muelle|muelles','muelles|molas|ressorts/ressort|Fahrwerksfedern/Federn|molle|veren|springs/lowering springs|fjädrar/sänkningssats|fjedre/fjeder|fjærer|jouset|sprężyny|pružiny|rugó|arcuri','coil spring','sus'],
+['trapecio|brazo|silentblock|rotula|buje','trapecio/brazo/silentblock/rótula|braço/triângulo/rótula|bras/triangle/silent bloc/rotule|Querlenker/Buchse/Traggelenk|braccio/silentblock/trapezio|draagarm/rubbers|control arm/bush/wishbone/ball joint|länkarm/bussning/spindelled|bærearm/bøsning|bærearm/foring|tukivarsi/pusla|wahacz/tuleja|rameno/silentblok|lengőkar/szilent|bascula/bucsa','suspension control arm','sus']
+].map(([k,t,c,g,p])=>({k:k.split('|'),t:t.split('|').map(x=>x.split('/')),c,g,p}));
 const MARCAS='Abarth,Alfa Romeo,Audi,Austin,Autobianchi,BMW,Citroën,Fiat,Ford,Honda,Jaguar,Lancia,Land Rover,Lotus,Mazda,Mercedes-Benz,MG,Mini,Mitsubishi,Nissan,Opel,Peugeot,Porsche,Renault,Rover,Saab,Seat,Simca,Skoda,Subaru,Talbot,Toyota,Triumph,Volkswagen,Volvo'.split(',');
 /* Cambio aproximado, para ordenar y orientar */
 const TASA={EUR:1,GBP:1.15,CHF:1.05,SEK:.09,DKK:.134,NOK:.086,PLN:.235,CZK:.04,HUF:.0025,RON:.2,USD:.88};
@@ -332,8 +386,8 @@ const errorTxt=e=>e?.name==='AbortError'||e?.code==='aborted'?'parado':e?.code==
 /* ---------- Identificar la pieza ---------- */
 function sinIA(texto,ref){
   const n=norm(texto); let mejor=null,l=0;
-  for(const[k,t]of DIC)for(const w of k)if(new RegExp('(^|[^a-z])'+w+'([^a-z]|$)').test(n)&&w.length>l){mejor=t;l=w.length}
-  return{pieza:texto||('Referencia '+ref),explicacion:'',referencias:ref?[{ref,origen:'usuario'}]:[],aviso:mejor?'Nombre traducido con el diccionario interno. Revísalo si buscas algo muy concreto.':texto?'No tengo esta pieza en el diccionario, así que se busca en español en todos los países. Corrige los nombres abajo.':'',terminos:Object.fromEntries(L.map((x,i)=>[x,{t:mejor?mejor[i]:texto}]))};
+  for(const d of DIC)for(const w of d.k)if(new RegExp('(^|[^a-z])'+w+'([^a-z]|$)').test(n)&&w.length>l){mejor=d;l=w.length}
+  return{pieza:texto||('Referencia '+ref),explicacion:'',referencias:ref?[{ref,origen:'usuario'}]:[],aviso:mejor?'Nombre traducido con el diccionario interno. Revísalo si buscas algo muy concreto.':texto?'No tengo esta pieza en el diccionario, así que se busca en español en todos los países. Corrige los nombres abajo.':'',terminos:Object.fromEntries(L.map((x,i)=>[x,{t:mejor?mejor.t[i][0]:texto,alt:mejor?mejor.t[i].slice(1):[]}]))};
 }
 async function identificar(texto,ref,imgs){
   const c=coche();
@@ -356,7 +410,7 @@ function pintarIdent(pausa){
   $('ident').hidden=false;
   $('iPieza').textContent=id.pieza;
   $('iTexto').textContent=(id.explicacion||'')+(id.ia&&fotos.length?` Confianza: ${id.confianza} %.`:'');
-  $('iRefs').innerHTML=id.referencias.map(r=>`<span>${esc(r.ref)} · ${r.origen==='foto'?'leída en la foto':'la has dado tú'}</span>`).join('');
+  $('iRefs').innerHTML=id.referencias.map(r=>`<span>${esc(r.ref)} · ${{foto:'leída en la foto',anuncio:'vista en un anuncio'}[r.origen]||'la has dado tú'}</span>`).join('');
   $('iAviso').textContent=id.aviso?(id.ia?'Comprueba: ':'')+id.aviso:'';
   $('terminos').innerHTML=L.map(x=>`<div class="term"><label for="t-${x}">${IDIOMAS[x]}</label><input id="t-${x}" data-l="${x}" value="${esc(id.terminos[x].t)}"></div>`).join('');
   $('seguir').hidden=!pausa;
@@ -365,37 +419,61 @@ $('terminos').addEventListener('input',e=>{const x=e.target.dataset.l;if(x&&id){
 
 /* ---------- Buscador propio: lee los anuncios en el servidor ---------- */
 /* [código, nombre, país, idioma] */
-const FUENTES=[['dba','DBA','DK','da'],['guloggratis','GulogGratis','DK','da'],['tori','Tori','FI','fi'],['kleinanzeigen','Kleinanzeigen','DE','de'],['marktplaats','Marktplaats','NL','nl'],['2dehands','2dehands','BE','nl'],['lesanciennes','LesAnciennes','FR','fr'],['unedesauvee','Une de Sauvée','FR','fr'],['subito','Subito','IT','it'],['garageretro','Garage Retrò','IT','it'],['ochoa','Desguaces Ochoa','ES','es'],['olxpt','OLX Portugal','PT','pt'],['donedeal','DoneDeal','IE','en'],['olxpl','OLX Polonia','PL','pl'],['olxro','OLX Rumanía','RO','ro']];
+const FUENTES=[['dba','DBA','DK','da'],['guloggratis','GulogGratis','DK','da'],['tori','Tori','FI','fi'],['kleinanzeigen','Kleinanzeigen','DE','de'],['marktplaats','Marktplaats','NL','nl'],['2dehands','2dehands','BE','nl'],['lesanciennes','LesAnciennes','FR','fr'],['unedesauvee','Une de Sauvée','FR','fr'],['subito','Subito','IT','it'],['garageretro','Garage Retrò','IT','it'],['ochoa','Desguaces Ochoa','ES','es'],['olxpt','OLX Portugal','PT','pt'],['donedeal','DoneDeal','IE','en'],['olxpl','OLX Polonia','PL','pl'],['olxro','OLX Rumanía','RO','ro'],
+['martorell','Recambios Clásicos Martorell','ES','es',{suelta:1}],['teilemarkt','Klassik Teilemarkt','DE','de'],['autostock','Ricambi Auto Stock','IT','it',{suelta:1}],['sskr','Club Saab de Suecia','SE','sv',{m:'Saab',solo:1}],['azp','A-Z Performance','HU','en',{m:'Saab',fijo:1}],['epartsland','ePartsLand','US','en',{m:'Audi,BMW,Mercedes-Benz,Saab,Volkswagen,Volvo'}],['partsshack','Classic Parts Shack','GB','en',{m:'Ford',fijo:1}]];
+const OTROS={US:'Estados Unidos'}, pais=p=>PAISES[p]?.[0]||OTROS[p]||p, ADUANA=new Set(['GB','CH','NO','US']);
+const fuentesDe=()=>FUENTES.filter(x=>(!x[4]?.m||x[4].m.split(',').some(m=>norm(m)===norm(coche().marca)))&&(PAISES[x[2]]?!fuera.includes(x[2]):!fuera.length));
 const EBAY=[['ES','es'],['FR','fr'],['DE','de'],['IT','it'],['GB','en'],['NL','nl'],['BE','fr'],['AT','de'],['CH','de'],['PL','pl'],['IE','en']];
 const LEIDOS=new Set(['DBA','GulogGratis','Tori','Kleinanzeigen','Marktplaats','2dehands / 2ememain','Subito','OLX Portugal','OLX Polonia','OLX Rumanía','DoneDeal']);
 let api=null;
 const apiLista=/^https?:$/.test(location.protocol)&&!window.claude?fetch('api/buscar?p=hola').then(r=>r.ok?r.json():null).then(j=>{if(j?.ok)api=j}).catch(()=>{}):Promise.resolve();
 const plano=t=>norm(t).replace(/ß/g,'ss').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ł/g,'l').replace(/đ/g,'d');
-const NOPIEZA=/hot ?wheels|matchbox|majorette|corgi|norev|solido|minichamps|ixo\b|\b1[:\/ ](?:8|12|18|24|32|36|43|64|72|76|87)\b|miniatur|maqueta|modellino|modelbil|modellauto|pienoismalli|prospek|prospectus|broch|folleto|katalog|catalog|autoesite|instruktionsbog|kasikirja|haynes|revue technique|poster\b|t-shirt|sleutelhanger|llavero|nyckelring/;
+const NOPIEZA=/macheta|burago|schaalmodel|model auto|verksta[d]?s?handbok|vaerkstedsmanual|werkstatt?handbuch|reparaturanleitung|reparaturhandbuch|betriebsanleitung|instructieboek|libretto|manuale (?:d|uso|off|rip|tec)|manuel d|(?:owners?|workshop|repair|service|parts|taller|usuario|shop|haynes)[ -]?(?:manual|handbook|catalog)|manual (?:de )?(?:taller|usuario|instru|repara|oficina)|hot ?wheels|matchbox|majorette|corgi|norev|solido|minichamps|ixo\b|\b1[:\/ ](?:8|12|18|24|32|36|43|64|72|76|87)\b|miniatur|maqueta|modellino|modelbil|modellauto|pienoismalli|prospek|prospectus|broch|folleto|katalog|catalog|autoesite|instruktionsbog|kasikirja|haynes|revue technique|poster\b|t-shirt|sleutelhanger|llavero|nyckelring/;
 const DEMANDA=/^(?:jeg |vi )?(?:soger|soges|sokes|soker|kobes|suche|gesucht|cerco|cercasi|recherche|cherche|gezocht|ostetaan|etsin|wanted|kupie|szukam|procuro|busco|compro|caut)\b/;
 const VACIAS=new Set('trasero trasera delantero delantera arriere avant posteriore anteriore traseiro traseira dianteiro rear front tylna tylny przednia zadni predni hatso elso spate fata de da di du la le el of the'.split(' '));
-const contiene=(t,w)=>w.length<=3?new RegExp('(^|[^a-z0-9])'+w+'([^a-z0-9]|$)').test(t):t.includes(w.slice(0,Math.max(4,w.length-2)));
-function clasificar(titulo,l){
-  const c=coche(),t=plano(titulo),pal=s=>plano(s).split(/[^a-z0-9]+/).filter(Boolean);
-  if(NOPIEZA.test(t)||DEMANDA.test(t))return null;
-  if((c.exc||'').split(',').map(x=>plano(x).trim()).filter(Boolean).some(x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[^a-z0-9]+/g,'[^a-z0-9]*')+'([^a-z0-9]|$)').test(t)))return null;
-  const junto=t.replace(/[^a-z0-9]/g,'');
-  if(id.referencias.some(r=>{const x=plano(r.ref).replace(/[^a-z0-9]/g,'');return x.length>4&&junto.includes(x)}))return'confirmada';
-  const marca=pal(c.marca).some(w=>contiene(t,w))||(/volkswagen/i.test(c.marca)&&/\bvw\b/.test(t));
+/* Alemán, neerlandés, nórdicos y húngaro juntan palabras: ahí vale dentro de otra; en el resto, solo al empezar */
+const PEGAN=new Set(['de','nl','sv','da','no','fi','hu']);
+const contiene=(t,w,l)=>w.length<=3?new RegExp('(^|[^a-z0-9])'+w+'([^a-z0-9]|$)').test(t):l&&!PEGAN.has(l)?new RegExp('(^|[^a-z0-9])'+w.slice(0,Math.max(4,w.length-2))).test(t):t.includes(w.slice(0,Math.max(4,w.length-2)));
+/* Delante o detrás, izquierda o derecha, y años: lo que dice el anuncio contra lo que se busca */
+const POS={d:/\b(?:delanter|front(?!grill)|dianteir|avant\b|vorne|vorder|anterior|voorste|voorbumper|fram(?:re|sk|lykt|\b)|forreste|etu|przed|przod|predni|elso\b|fata\b)/,t:/\b(?:traser|posterior|rear|tail|traseir|arriere|ar\b|hinte|heck|ruck|achter|bak(?!spegel)|bag(?!age)|taka|tyl|zadni|hatso|spate)/,
+i:/\b(?:izq|izd|left|lhs?\b|gauche|links?\b|linke|sinistr|sx\b|esq|vanster|venstre|vase[nm]|lew[aeyi]\b|lev[ay]\b|bal\b|stanga)/,r:/\b(?:derech|dch|right|rhs?\b|droit|rechts?\b|rechte|destr|dx\b|direit|hoger|hojre|hoyre|oike|praw[aeyi]\b|prav[ay]\b|jobb|dreapt)/};
+function quiere(){const n=plano($('texto').value+' '+(id.pieza||'')),d=DIC.find(d=>d.t[0][0]===id.terminos.es?.t)?.p,o={};for(const[a,b]of[['d','t'],['i','r']]){const x=POS[a].test(n),y=POS[b].test(n);if(x!==y)o[x?a:b]=x?b:a}if(!o.d&&!o.t&&d)o[d]=d==='d'?'t':'d';return o}
+const NOMPOS={d:'delantero',t:'trasero',i:'izquierdo',r:'derecho'};
+function choca(t,w){for(const a in w)if(POS[w[a]].test(t)&&!POS[a].test(t))return'El anuncio dice que es del lado '+NOMPOS[w[a]]+'.';
+  const c=coche(),r=(c.ano||'').match(/\d{4}/g);if(!r)return'';const a=+r[0],b=+(r[1]||r[0]),m=plano(nombre(c)),y=(t.match(/\b(?:19[4-9]\d|20[0-2]\d)\b/g)||[]).filter(x=>!m.includes(x)).map(Number);
+  const bj=t.match(/\bbj\.? ?(\d\d)\b/);if(bj)y.push(+bj[1]<30?2000+ +bj[1]:1900+ +bj[1]);
+  return y.length&&(Math.min(...y)>b||Math.max(...y)<a-1)?'El anuncio habla de '+[...new Set(y)].join(', ')+', fuera de los años de tu coche.':''}
+const nombraCoche=(t,c)=>{const pal=s=>plano(s).split(/[^a-z0-9]+/).filter(Boolean),marca=pal(c.marca).some(w=>contiene(t,w))||(/volkswagen/i.test(c.marca)&&/\bvw\b/.test(t));
   const modelo=pal(c.modelo).every(w=>new RegExp('(^|[^a-z0-9])'+w+(/\d$/.test(w)?'(?![0-9])':'')).test(t));
-  if(!modelo||(!marca&&/^\d+$/.test(c.modelo.trim())&&c.modelo.trim().length>2&&/00$/.test(c.modelo.trim())))return null;
-  const x=id.terminos[l]||{},nom=[x.t,...(x.alt||[])].filter(Boolean);
-  const pieza=nom.some(n=>{const w=pal(n).filter(y=>y.length>2&&!VACIAS.has(y)&&!pal(c.marca+' '+c.modelo).includes(y));return w.length&&contiene(t,w[0])});
-  return pieza?'probable':'dudosa';
+  /* Un número solo (124, 205) también es de otras marcas: si el título nombra otra y no la tuya, no vale */
+  const otra=()=>/^\d+$/.test(c.modelo.trim())&&(/00$/.test(c.modelo.trim())||MARCAS.some(m=>contiene(t,plano(m).split(/[^a-z]/)[0],'es')));
+  return modelo&&(marca||!otra())};
+const excluido=(t,c)=>(c.exc||'').split(',').map(x=>plano(x).trim()).filter(Boolean).some(x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[^a-z0-9]+/g,'[^a-z0-9]*')+'([^a-z0-9]|$)').test(t));
+/* ¿El título nombra esta pieza? Todas las palabras de al menos uno de los nombres */
+const nombra=(t,nom,c,l)=>nom.some(n=>{const m=plano(nombre(c)),w=plano(n).split(/[^a-z0-9]+/).filter(y=>y.length>2&&!VACIAS.has(y)&&!m.split(/[^a-z0-9]+/).includes(y));return w.length&&w.every(y=>contiene(t,y,l))});
+const refLimpia=r=>plano(r).replace(/[^a-z0-9]/g,'');
+function clasificar(x,l,op={},w){
+  const c=coche(),s=plano(x.titulo),t=s+' '+plano(x.ctx||'');
+  if(NOPIEZA.test(s)||DEMANDA.test(s)||excluido(t,c))return null;
+  const junto=t.replace(/[^a-z0-9]/g,''),rf=refLimpia(x.ref||'');
+  if(id.referencias.some(r=>{const y=refLimpia(r.ref);return y.length>4&&(junto.includes(y)||rf===y)}))return['confirmada',MOT.confirmada];
+  const co=nombraCoche(t,c),te=id.terminos[l]||{},pieza=nombra(s,[te.t,...(te.alt||[])].filter(Boolean),c,l);
+  if(!co)return op.m&&op.solo&&pieza&&/^saab *$/.test(plano(x.ctx||''))?['dudosa','Es tu pieza, pero no dice para qué modelo. Pregunta.']:null;
+  if(!pieza)return['dudosa',MOT.dudosa];
+  const no=choca(t,w);return no?['dudosa',no]:['probable',MOT.probable];
 }
 const MOT={confirmada:'El anuncio lleva tu referencia.',probable:'Nombra tu pieza y tu modelo.',dudosa:'Nombra tu coche, pero no la pieza.'};
-async function leerSitio([p,n,pais,l],signal){
-  const una=async q=>{const r=await fetch('api/buscar?p='+p+'&q='+encodeURIComponent(q),{signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'no responde');
-    const v=(j.items||[]).map(x=>({...x,pais:x.pais||pais,portal:n,ebay:'1',compat:clasificar(x.titulo,l)})).filter(x=>x.compat);
-    anadir(v.map(x=>({...x,motivo:MOT[x.compat]+(x.nota?' '+x.nota[0].toUpperCase()+x.nota.slice(1)+'.':'')})),[],n);return v.filter(x=>x.compat!=='dudosa').length};
-  let k=0;
+const pideApi=async(p,q,signal)=>{const r=await fetch('api/buscar?p='+p+'&q='+encodeURIComponent(q),{signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'no responde');return j};
+async function leerSitio([p,n,pa,l,op={}],signal){
+  const w=quiere(),una=async q=>{const j=await pideApi(p,q,signal),v=[];
+    for(const x of j.items||[]){const k=clasificar(x,l,op,w);if(k)v.push({...x,pais:x.pais||pa,portal:n,ebay:'1',compat:k[0],motivo:k[1]+(x.nota?' '+x.nota[0].toUpperCase()+x.nota.slice(1)+'.':'')})}
+    anadir(v,[],n);return v.filter(x=>x.compat!=='dudosa').length};
+  if(op.fijo)return void await una(nombre(coche()));
+  const te=id.terminos[l]||{};let k=0;
   if(id.referencias[0])k+=await una(id.referencias[0].ref);
-  if(id.terminos[l]?.t)k+=await una(frase(l,'pieza'));
+  if(op.solo||op.suelta){for(const t of [te.t,...(te.alt||[])].filter(Boolean).slice(0,2))k+=await una(t);if(op.suelta)await una(coche().modelo);return}
+  if(te.t)k+=await una(frase(l,'pieza'));
+  if(k<4&&te.alt?.[0])k+=await una(nombre(coche())+' '+te.alt[0]);
   if(k<4)await una(nombre(coche()));
 }
 
@@ -430,7 +508,7 @@ const DIR=[
 ['SE','Torsby Bilskrot','https://www.torsbybilskrot.se/','d','','Desguace con piezas de coches veteranos.'],
 ['SE','Harrys Volvodelar','https://volvodelar.se/','d','Volvo','Usado y nuevo para Volvo de 1947 a 1975.'],
 ['SE','SSKR, recambios del club Saab','https://saabklubben-reservdelar.se/','e','Saab','Recambios del club sueco de Saab, con piezas refabricadas.'],
-['SE','Maptun','https://www.maptunparts.com/','e','Saab','Piezas y preparación para Saab.'],
+['SE','Maptun','https://maptun.com/','e','Saab','Piezas y preparación para Saab.'],
 ['DK','VeteranPosten','https://www.veteranposten.dk/','a','','Anuncios de clásicos y de sus piezas.'],
 ['DK','Klassikermarkedet','https://klassikermarkedet.dk/','a','','Anuncios de particulares y profesionales.'],
 ['DK','NemDele, veteranos','https://www.nemdele.dk/veteran','d','','Piezas reutilizadas para coches antiguos.'],
@@ -449,7 +527,7 @@ const DIR=[
 ['CH','Autostock','https://auto-stock.ch/','d','','Despiezan youngtimers y buscan piezas por encargo.'],
 ['NL','Autosloperij de Zaag','https://autosloperijdezaag.nl/en/onderdelensaab/','d','Saab','Desguace con piezas usadas de Saab 900.'],
 ['NL','J&D van den Bosch','https://www.jendvandenbosch.nl/','e','Saab,Volvo,Mini','Original y compatible.'],
-['NL','R&D Car Parts','https://www.rendcarparts.nl/','e','Saab,Volvo','Recambio original y de calidad.'],
+['NL','R&D Car Parts','https://www.rendcarparts.nl/','e','Saab,Volvo','Recambio original y de calidad para Saab y Volvo clásicos.'],
 ['NL','Schadeautos','https://www.schadeautos.nl/en/used-car-part/saab','d','Saab','Piezas usadas de varios desguaces.'],
 ['FR','LesAnciennes, piezas','https://www.lesanciennes.com/annonces/pieces-voiture/','a','','Anuncios de piezas de clásicos.'],
 ['FR','FG Classic','https://fgclassic.fr/fr/6-nos-pieces-detachees','n','','Recambio nuevo de stock antiguo.'],
@@ -467,7 +545,12 @@ const DIR=[
 ['IT','Ricambi Auto Stock','https://www.ricambiautostock.it/','n','Alfa Romeo,Lancia','Colección privada en liquidación.'],
 ['IT','Altraepoca','https://www.altraepoca.com/','n','Fiat,Alfa Romeo,Lancia,Citroën','Piezas y accesorios difíciles de encontrar.'],
 ['IT','Garage Retrò Ricambi','https://www.garageretroricambi.com/','n','Volkswagen,Citroën','Usado y NOS.'],
-['ES','Desguaces Esparreguera, clásicos','https://desguaces-esparreguera.com/piezas-para-coches-clasicos/','d','','Especializados en piezas descatalogadas.'],
+['ES','Recambios Clásicos, Martorell','https://recambiosclasicos.com/','n','','Barcelona. Más de 10.000 referencias para clásicos.'],
+['ES','RecambioClasico','https://recambioclasico.com/','n','','Recambio original procedente de concesionarios, y nuevo.'],
+['ES','Chatarricas','https://www.chatarricas.com/','n','Renault,Citroën,Seat,Fiat,Mini','Stock antiguo sin usar y réplicas.'],
+['ES','Jordauto','https://www.jordauto.com/','e','Seat','Recambio para Seat clásicos.'],
+['ES','PepePiezas','https://pepepiezas.com/','n','Seat,Citroën','Mucho stock antiguo sin usar de Seat.'],
+['ES','Desguaces Esparreguera, clásicos','https://desguaces-esparreguera.com/piezas-para-coches-clasicos/','d','','Barcelona. Especializados en piezas descatalogadas.'],
 ['ES','Desguaces Ochoa','https://desguacesochoa.com/coches-clasicos/','d','','Toledo. Clásicos españoles más populares.'],
 ['ES','Desguaces Plaza','https://desguacesplaza.es/desguaces-de-coches-antiguos/','d','','Madrid. Buscan piezas de coches antiguos.'],
 ['ES','Desguaces Gómez Alén','https://desguacesgomezalen.com/piezas-talbot','d','Talbot,Simca','Ourense. Horizon, Solara, Simca 1200.'],
@@ -478,7 +561,7 @@ const DIR=[
 ['GB','Rimmer Bros','https://rimmerbros.com/','e','Triumph,MG,Rover,Land Rover,Jaguar','Recambio para clásicos británicos.'],
 ['GB','Martin Robey','https://www.martinrobey.com/jaguar/parts-by-model','e','Jaguar','Jaguar clásicos, incluido XJS.'],
 ['GB','Just XJS','https://www.justxjs.com/','e','Jaguar','Solo XJS. Ya no despiezan, pero les queda usado.'],
-['GB','Saabtech Parts Europe','https://saabparts.co.uk/','e','Saab','Recambio para Saab en Reino Unido.'],
+['HU','A-Z Performance','https://a-zperformance.com/','e','Saab','Preparación y pieza nueva para Saab, con sección del 900 clásico.'],
 ['BE','Dandy Classics','https://www.dandyclassics.com/classic_car_parts/','e','Austin,Jaguar,Land Rover,Lotus,MG,Mini,Rover,Triumph','Británicos: nuevo y usado.'],
 ['EU','ProxyParts','https://www.proxyparts.com/car-parts-stock/search/','d','','Casi 7 millones de piezas. Busca por referencia o código motor.'],
 ['EU','B-Parts','https://www.b-parts.com/','d','','Más de 11 millones de piezas usadas.'],
@@ -488,7 +571,8 @@ const DIR=[
 ['EU','Bildelsbasen, por referencia','https://www.bildelsbasen.se/sv-se','d','','Desguaces suecos. Admite número original y código de motor.']];
 let tipo='';
 const mia=x=>x[4]&&x[4].split(',').some(m=>norm(m)===norm(coche().marca)||norm(coche().marca).startsWith(norm(m))||norm(m).startsWith(norm(coche().marca)));
-const dirVale=()=>DIR.filter(x=>(!x[4]||mia(x))&&(x[0]==='EU'||!fuera.includes(x[0])));
+const dirVale=()=>DIR.filter(x=>!(api&&LEIDAS.some(d=>x[2].includes(d)))&&(!x[4]||mia(x))&&(x[0]==='EU'||!fuera.includes(x[0])));
+const LEIDAS=['recambiosclasicos.com','klassik-teilemarkt.de','ricambiautostock.it','saabklubben-reservdelar.se','a-zperformance.com','classicpartsshack.co.uk','unedesauvee.com','garageretroricambi.com','desguacesochoa.com','lesanciennes.com'];
 function pintarDir(){
   const l=dirVale();if(tipo&&!l.some(x=>x[3]===tipo))tipo='';
   $('dirTipos').innerHTML=[['','Todos'],...Object.entries(TIPOS)].map(([k,n])=>`<button class="chip" data-tipo="${k}" aria-pressed="${k===tipo}">${n}</button>`).join('');
@@ -545,6 +629,56 @@ Pon el enlace de la fuente en cada dato. Si no lo encuentras, di "no encontrado"
 const verGemini=()=>{$('secGem').hidden=!!claude;$('gemC').textContent='Copiar: buscar anuncios';$('gemI').textContent='Copiar: investigar pieza';$('gemInfo').textContent='Gratis y sin clave: copia el encargo, abre Gemini y pégalo.'+(fotos.length?' Adjunta allí también la foto.':'')};
 for(const[b,f]of[['gemC',encargo],['gemI',investigar]])$(b).onclick=async()=>{const t=f();verGemini();try{await navigator.clipboard.writeText(t);$(b).textContent='Copiado'}catch{$('gemT').hidden=false;$('gemT').value=t;$('gemT').select();$(b).textContent='Selecciónalo y copia'}};
 
+/* ---------- Reconocer la foto en el propio móvil, sin clave ---------- */
+/* La foto no sale del teléfono: se descarga un modelo de visión y un lector de texto, y quedan guardados */
+const CDN='https://cdn.jsdelivr.net/npm/';let vision=null,recYo=0;
+async function cargarVision(aviso){
+  if(vision)return vision;
+  const T=await import(CDN+'@huggingface/transformers@3.3.3'),mod='Xenova/mobileclip_s0',por={};
+  const o=d=>({dtype:d,device:'wasm',progress_callback:p=>{if(p.status==='progress'&&p.total>1e6){por[p.file]=[p.loaded,p.total];const v=Object.values(por);aviso(Math.round(v.reduce((a,x)=>a+x[0],0)/1e6)+' MB')}}});
+  const N=a=>{const n=Math.hypot(...a);return a.map(x=>x/n)},et=DIC.map(d=>d.c),firma=mod+et.join();
+  const pr=await T.AutoProcessor.from_pretrained(mod),vm=await T.CLIPVisionModelWithProjection.from_pretrained(mod,o('fp32'));
+  let E=leer('vision',null);
+  if(E?.firma!==firma){const tok=await T.AutoTokenizer.from_pretrained(mod),tm=await T.CLIPTextModelWithProjection.from_pretrained(mod,o('q8'));
+    const S=[];for(const m of ['a photo of a car ','a used spare part, '])S.push((await tm(tok(et.map(x=>m+x),{padding:'max_length',truncation:true}))).text_embeds.tolist().map(N));
+    E={firma,v:et.map((_,i)=>N(S[0][i].map((x,j)=>x+S[1][i][j])).map(x=>+x.toFixed(4)))};guardar('vision',E);await tm.dispose?.()}
+  return vision=async b=>{const im=await T.RawImage.fromBlob(b),v=N((await vm(await pr(im))).image_embeds.tolist()[0]);return E.v.map(e=>e.reduce((a,x,k)=>a+x*v[k],0))};
+}
+async function leerNumeros(b){
+  if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=CDN+'tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(Error('sin lector'));document.head.append(s)});
+  const w=await Tesseract.createWorker('eng');
+  try{await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-/ '});
+    const bm=await createImageBitmap(b),R=new Set();
+    for(const g of [0,90,270,180]){const c=document.createElement('canvas'),x=c.getContext('2d'),t=g%180;c.width=t?bm.height:bm.width;c.height=t?bm.width:bm.height;x.filter='grayscale(1) contrast(1.5)';x.translate(c.width/2,c.height/2);x.rotate(g*Math.PI/180);x.drawImage(bm,-bm.width/2,-bm.height/2);
+      const{data}=await w.recognize(c);if(data.confidence>25||data.text.length)for(const r of refsDe(data.text))R.add(r);if(R.size)break}
+    return[...R].slice(0,4)}finally{w.terminate()}
+}
+const nomPieza=d=>{const n=d.t[0][0];return n[0].toUpperCase()+n.slice(1)};
+function recon(){recYo++;$('recon').hidden=!fotos.length||hayIA();$('recT').textContent='Pieza de la foto';$('recL').innerHTML='';$('recB').disabled=false;$('recB').textContent='Reconocer la foto';
+  $('recE').textContent=leer('vision',null)?'Se reconoce en tu móvil, sin clave.':'Se reconoce en tu móvil, sin clave. La primera vez descarga unos 100 MB: mejor con wifi.'}
+async function reconocer(){
+  if(!fotos.length)return;const yo=++recYo,E=$('recE'),bs=fotos.map(f=>f.b),vale=()=>yo===recYo;$('recB').disabled=true;$('recL').innerHTML='';E.textContent='Preparando el reconocedor…';
+  let mal=0;
+  try{const f=await cargarVision(t=>{if(vale())E.textContent='Descargando el reconocedor: '+t});if(!vale())return;E.textContent='Mirando la foto…';
+    const P=[];for(const b of bs)P.push(await f(b));if(!vale())return;
+    const o=DIC.map((d,i)=>[d,P.reduce((a,p)=>a+p[i],0)]).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    $('recT').textContent='¿Cuál es? Toca la correcta';$('recL').innerHTML=o.map(([d])=>`<button data-pz="${DIC.indexOf(d)}">${esc(nomPieza(d))}</button>`).join('')+'<button class="n" data-pz="x">Ninguna, la escribo</button>'
+  }catch(e){mal=1;if(!vale())return}
+  E.textContent=(mal?'No he podido cargar el reconocedor. Revisa la conexión, o pregunta a Gemini. ':'')+'Buscando números grabados…';
+  let n=[];try{for(const b of bs){n.push(...await leerNumeros(b));if(n.length)break}}catch{}if(!vale())return;
+  $('recL').insertAdjacentHTML('beforeend',n.map(r=>`<button class="n" data-nr="${esc(r)}">Usar número ${esc(r)}</button>`).join(''));
+  E.textContent=(mal?'No he podido cargar el reconocedor. Prueba con wifi o pregunta a Gemini. ':'Puede equivocarse: elige tú. ')+(n.length?'Comprueba el número con la pieza en la mano.':'No leo ningún número. Si lo ves tú, escríbelo en Referencia.');
+  $('recB').disabled=false;$('recB').textContent='Reconocer otra vez';
+}
+$('recB').onclick=reconocer;
+$('recL').onclick=e=>{const d=e.target.dataset;if(d.nr){$('ref').value=d.nr;borrador();e.target.textContent='Número puesto: '+d.nr;return}
+  if(d.pz==='x'){$('texto').focus();return}if(d.pz){$('texto').value=nomPieza(DIC[d.pz]);borrador();$('buscar').click()}};
+$('recG').onclick=async()=>{const t=`¿Qué pieza de coche es la de la foto? Mi coche: ${largo(coche()||{marca:'',modelo:''})}. Dime: 1) su nombre en español; 2) los números de recambio que se lean en la foto, sin inventar ninguno; 3) si es izquierda o derecha, delantera o trasera; 4) qué otros coches la montan. Si no estás seguro, dilo.`;
+  const fs=fotos.map((f,i)=>new File([f.b],'pieza'+(i+1)+'.jpg',{type:'image/jpeg'}));
+  try{await navigator.clipboard.writeText(t)}catch{}
+  if(navigator.canShare?.({files:fs})){try{await navigator.share({files:fs,text:t});$('recE').textContent='Elige Gemini en la lista. Si la pregunta no aparece, pégala: está copiada. Después escribe aquí el nombre de la pieza.'}catch{}}
+  else{$('recE').textContent='Pregunta copiada. Pégala en Gemini y adjunta la foto.';open('https://gemini.google.com/app','_blank','noopener')}};
+
 /* ---------- Buscar anuncios ---------- */
 function promptZona(z){
   const c=coche(), ps=z.c?z.c.filter(p=>!fuera.includes(p)):abiertos();
@@ -563,32 +697,41 @@ Reglas estrictas: incluye solo páginas que hayan salido en tus resultados, con 
 compat: "confirmada" solo si coincide la referencia o el anuncio nombra este modelo y versión; "probable" si nombra el modelo; "dudosa" en el resto.
 Responde SOLO con un array JSON de hasta 8 elementos: [{"titulo":"título original","titulo_es":"traducción","precio":120,"moneda":"EUR","pais":"código de 2 letras","portal":"","vendedor":"particular|profesional|desconocido","tipo":"anuncio|tienda|listado","url":"https://…","compat":"confirmada|probable|dudosa","motivo":"por qué, máximo 15 palabras"}]`;
 }
+const NOS=/\bnos\b|new old stock|nuevo de epoca|neuf d'?epoque|fondo di magazzino|lagerfund/;
 const clave=u=>{try{const x=new URL(u);return x.hostname.replace(/^www\./,'')+x.pathname.replace(/\/$/,'')}catch{return u}};
 function anadir(items,fuentes,zona){
   const fs=new Set(fuentes.map(f=>clave(f.url)));
   for(const x of items){const u=https(x.url);if(!u||!x.titulo)continue;const k=clave(u)+(x.ebay||new URL(u).search);
     if(anuncios.some(a=>a.k===k))continue;
-    const pr=x.precio==null||x.precio===''?null:Number(x.precio);
-    anuncios.push({k,url:u,titulo:String(x.titulo),es:String(x.titulo_es||''),precio:Number.isFinite(pr)?pr:null,moneda:/^[A-Z]{3}$/.test(x.moneda)?x.moneda:'EUR',pais:String(x.pais||'').toUpperCase().slice(0,2).replace('UK','GB'),portal:String(x.portal||new URL(u).hostname),vendedor:['particular','profesional'].includes(x.vendedor)?x.vendedor:'',listado:x.tipo==='listado',compat:['confirmada','probable','dudosa'].includes(x.compat)?x.compat:'dudosa',motivo:String(x.motivo||''),visto:!!x.ebay||fs.has(clave(u)),img:x.ebay?https(x.img):'',zona})}
+    let pr=x.precio==null||x.precio===''?null:Number(x.precio);const uno=x.ebay&&pr!=null&&pr*(TASA[x.moneda]||1)<=1.5;if(uno)pr=null;
+    const doble=plano(x.titulo).replace(/[^a-z0-9]/g,'')+'|'+pr+'|'+(x.ref||''),ig=x.ebay&&pr!=null&&anuncios.find(a=>a.doble===doble&&a.portal!==x.portal);if(ig){if(!(ig.tb||[]).includes(x.portal))ig.tb=[...(ig.tb||[]),x.portal];continue}
+    anuncios.push({k,url:u,titulo:String(x.titulo),es:String(x.titulo_es||''),precio:Number.isFinite(pr)?pr:null,moneda:/^[A-Z]{3}$/.test(x.moneda)?x.moneda:'EUR',pais:String(x.pais||'').toUpperCase().slice(0,2).replace('UK','GB'),portal:String(x.portal||new URL(u).hostname),vendedor:['particular','profesional'].includes(x.vendedor)?x.vendedor:'',listado:x.tipo==='listado',compat:['confirmada','probable','dudosa'].includes(x.compat)?x.compat:'dudosa',motivo:String(x.motivo||'')+(uno?' Pone un precio simbólico: pregunta cuánto pide.':''),doble,ref:String(x.ref||''),estado:x.estado||(NOS.test(plano(x.titulo))?'nos':''),visto:!!x.ebay||fs.has(clave(u)),img:x.ebay?https(x.img):'',zona})}
   for(const f of fuentes)if(!otras.some(o=>o.url===f.url))otras.push(f);
 }
 const fmt=(n,m)=>{try{return new Intl.NumberFormat('es-ES',{style:'currency',currency:m,maximumFractionDigits:n%1?2:0}).format(n)}catch{return n+' '+m}};
 const dinero=a=>a.precio==null?'Sin precio':fmt(a.precio,a.moneda);
 const enEuros=a=>a.precio!=null&&a.moneda!=='EUR'&&TASA[a.moneda]?'unos '+fmt(Math.round(a.precio*TASA[a.moneda]),'EUR'):'';
-const tarjeta=(a,f)=>`<article class="anuncio">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<div class="cab"><h3>${esc(a.es||a.titulo)}</h3><span class="precio">${esc(dinero(a))}${enEuros(a)?`<small>${esc(enEuros(a))}</small>`:''}</span></div>
-${a.es&&a.es!==a.titulo?`<p class="mut">${esc(a.titulo)}</p>`:''}<p class="mut">${esc([PAISES[a.pais]?.[0]||a.pais,a.portal,a.vendedor,a.listado?'página con varios anuncios':''].filter(Boolean).join(' · '))}</p>
-<p><span class="compat ${a.compat}">Compatibilidad ${a.compat}.</span> ${esc(a.motivo)}</p>${a.visto?'':'<p class="mut">Enlace sin confirmar: puede no abrir.</p>'}
+const ESTADO={nos:'NOS, antigua sin estrenar',nuevo:'nueva',usado:'usada'};
+const tarjeta=(a,f)=>`<article class="anuncio">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<div class="cab"><h3>${a.nuevo?'<span class="nuevo">Nuevo</span> ':''}${esc(a.es||a.titulo)}</h3><span class="precio">${esc(dinero(a))}${enEuros(a)?`<small>${esc(enEuros(a))}</small>`:''}</span></div>
+${a.es&&a.es!==a.titulo?`<p class="mut">${esc(a.titulo)}</p>`:''}<p class="mut">${esc([pais(a.pais),a.portal,...(a.tb||[]),a.vendedor,ESTADO[a.estado],refLimpia(a.ref||'').length>4?'ref. '+a.ref:'',a.listado?'página con varios anuncios':''].filter(Boolean).join(' · '))}</p>
+<p><span class="compat ${a.compat}">Compatibilidad ${a.compat}.</span> ${esc(a.motivo)}</p>${ADUANA.has(a.pais)?'<p class="mut">Fuera de la UE: suma envío y posible aduana.</p>':''}${a.visto?'':'<p class="mut">Enlace sin confirmar: puede no abrir.</p>'}
 <div class="acc"><a href="${esc(a.url)}" target="_blank" rel="noopener">Ver anuncio</a><button data-m="${esc(a.k)}">Mensaje</button><button class="line" data-f="${esc(a.k)}">${favs.some(x=>x.k===a.k)?'Quitar':'Guardar'}</button></div></article>`;
 function pintarAnuncios(fin){
   const o={confirmada:0,probable:1,dudosa:2}, v=$('vend').value, eur=a=>a.precio==null?1e9:a.precio*(TASA[a.moneda]||1);
-  const l=anuncios.filter(a=>!v||a.vendedor===v).sort((a,b)=>$('orden').value==='p'?eur(a)-eur(b):o[a.compat]-o[b.compat]||eur(a)-eur(b));
+  const l=anuncios.filter(a=>!v||a.vendedor===v||(v==='nos'&&['nos','nuevo'].includes(a.estado))).sort((a,b)=>$('orden').value==='p'?eur(a)-eur(b):o[a.compat]-o[b.compat]||(b.nuevo||0)-(a.nuevo||0)||eur(a)-eur(b));
   $('filtros').hidden=!anuncios.length;
   const sep=!!api,A=sep?l.filter(a=>a.compat!=='dudosa'):l,B=sep?l.filter(a=>a.compat==='dudosa'):[];
   $('anuncios').innerHTML=A.slice(0,80).map(tarjeta).join('')||(!fin?'':v&&anuncios.length?'<p>Ninguno con ese filtro.</p>':'<p>Ahora mismo no hay anuncios de esta pieza en los sitios consultados. Mira abajo las otras piezas de tu coche, o guarda la búsqueda y repítela otro día.</p>');
+  pintarRefs(fin);
   $('detMas').hidden=!B.length;$('sumMas').textContent=`Otras piezas y coches: ${B.length}`;$('anuncios2').innerHTML=B.slice(0,80).map(tarjeta).join('');
   const ks=new Set(anuncios.map(a=>clave(a.url))), ot=otras.filter(f=>!ks.has(clave(f.url)));
   $('otras').hidden=!ot.length;$('otrasL').innerHTML=ot.map(f=>`<p><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title||f.url)}</a></p>`).join('');
 }
+/* Referencias que aparecen en los anuncios de la pieza */
+const refsDe=t=>[...String(t).matchAll(/(?<![\d.,])(?:\d{7,8}(?!\d)|\d{10}(?!\d)|\d{2,4}[ .-]\d{3}[ .-]\d{2,4}(?!\d)|\d{3} ?\d{3} ?\d{3} ?[A-Z]{1,2}\b|\d[A-Z]\d \d{3} \d{3} ?[A-Z]?\b)/g)].map(m=>m[0].trim());
+function pintarRefs(fin){const n={};for(const a of anuncios)if(a.compat==='probable')for(const r of new Set([a.ref&&refLimpia(a.ref).length>5?a.ref:'',...refsDe(a.titulo)]))if(r){const k=refLimpia(r);if(!id.referencias.some(x=>refLimpia(x.ref)===k))(n[k]??={r,n:0}).n++}
+  const l=Object.values(n).sort((a,b)=>b.n-a.n).slice(0,8);$('refsV').hidden=!fin||!l.length;$('refsL').innerHTML=l.map(x=>`<button class="chip" data-r="${esc(x.r)}">${esc(x.r)}${x.n>1?' · '+x.n+' anuncios':''}</button>`).join('')}
+$('refsL').onclick=e=>{const r=e.target.closest('[data-r]')?.dataset.r;if(!r)return;$('ref').value=r;borrador();id.referencias=[{ref:r,origen:'anuncio'},...id.referencias.filter(x=>x.origen!=='anuncio')];pintarIdent();buscarAnuncios()};
 function pintarFavs(){$('secFav').hidden=!favs.length;$('favs').innerHTML=favs.map(tarjeta).join('')}
 async function buscarEbay(signal){
   const mk={ES:'EBAY_ES',FR:'EBAY_FR',DE:'EBAY_DE',IT:'EBAY_IT',GB:'EBAY_GB',NL:'EBAY_NL',BE:'EBAY_BE',AT:'EBAY_AT',CH:'EBAY_CH',PL:'EBAY_PL',IE:'EBAY_IE'};
@@ -605,7 +748,7 @@ async function buscarAnuncios(){
   const yo=++corrida;ctrl?.abort();ctrl=new AbortController;const signal=ctrl.signal;
   anuncios=[];otras=[];
   const zs=[];
-  if(api){for(const x of [...FUENTES,...(api.ebay?EBAY.map(([p,l])=>['ebay-'+p,'eBay '+PAISES[p][0],p,l]):[])])if(!fuera.includes(x[2]))zs.push({n:x[1],f:()=>leerSitio(x,signal)})}
+  if(api){for(const x of [...fuentesDe(),...(api.ebay?EBAY.map(([p,l])=>['ebay-'+p,'eBay '+PAISES[p][0],p,l]):[])])if(!fuera.includes(x[2]))zs.push({n:x[1],f:()=>leerSitio(x,signal)})}
   else if(!claude&&cfg.eUrl)zs.push({n:'eBay',f:()=>buscarEbay(signal)});
   if(!api&&hayIA())for(const z of ZONAS)if(!z.c||z.c.some(p=>!fuera.includes(p)))zs.push({n:z.n,f:async()=>{const r=await pedir(promptZona(z),{web:true,signal});let j;try{j=sacarJSON(r.t)}catch(e){if(!r.f.length)throw e;j=[]}if(yo===corrida)anadir(Array.isArray(j)?j:j.items||[],r.f,z.n)}});
   const c=coche();
@@ -622,11 +765,54 @@ async function buscarAnuncios(){
     try{await z.f();const k=anuncios.filter(a=>a.zona===z.n).length;z.e=k?k+(k===1?' resultado':' resultados'):'nada encontrado';z.c=''}
     catch(e){z.e=errorTxt(e);z.c='mal';if(e?.code==='rate_limited'||e?.code==='not_granted'||e?.code==='sin_web'){if(e.code==='sin_web')$('estado').textContent='La búsqueda automática no está disponible con esta clave ahora mismo. Usa la app de Gemini o los portales.';for(const r of cola.splice(0)){r.e='sin buscar';r.fin=1}}}
     z.fin=1;pinta()}};
-  await Promise.all(Array.from({length:api?6:2},obrero));
-  if(yo===corrida){$('parar').hidden=true;$('buscar').disabled=false}
+  await Promise.all(Array.from({length:api?8:2},obrero));
+  if(yo===corrida){$('parar').hidden=true;$('buscar').disabled=false;
+    if(api&&!signal.aborted){const kv=c.id+'|'+norm(id.terminos.es.t+' '+$('texto').value)+'|'+(id.referencias[0]?.ref||''),V=leer('yavistos',{}),a=V[kv],bu=anuncios.filter(x=>x.compat!=='dudosa');
+      if(a){let n=0;for(const x of bu)if(!a.k.includes(x.k)){x.nuevo=1;n++}$('resumen').textContent+=' '+(n?(n===1?'1 nuevo':n+' nuevos')+' desde el ':'Ninguno nuevo desde el ')+new Date(a.f).toLocaleDateString('es-ES')+'.';if(n)pintarAnuncios(true)}
+      V[kv]={f:Date.now(),k:[...new Set([...bu.map(x=>x.k),...(a?.k||[])])].slice(0,200)};guardar('yavistos',Object.fromEntries(Object.entries(V).sort((x,y)=>y[1].f-x[1].f).slice(0,15)))}}
 }
 $('parar').onclick=()=>{ctrl?.abort();$('parar').hidden=true;$('buscar').disabled=false};
 $('orden').onchange=$('vend').onchange=()=>pintarAnuncios(true);
+
+/* ---------- Catálogo de piezas del coche, con fotos de anuncios reales ---------- */
+let catYo=0,catIt=[],catVer=null,catFecha=0;
+const SSK={900:'900-79-94',99:'99-90',90:'99-90',96:'93-95-96-tt',95:'93-95-96-tt',93:'93-95-96-tt',92:'92',9000:'9000-85-98','9-3':'9-3-03-14','9-5':'9-5-98-10'};
+const seccionSaab=c=>{if(norm(c.marca)!=='saab')return'';const m=c.modelo.trim().split(/\s+/)[0],a=+(c.ano||'').match(/\d{4}/)?.[0];return(m==='900'&&(a>=1994||/900 ?(ii|ng)\b/i.test(c.modelo)))||(m==='9-3'&&a<2003)?'900-9-3-94-03':SSK[m]||''};
+/* Tipo de pieza según el nombre más largo que aparezca en el título */
+function tipoPieza(titulo,l,c){const t=plano(titulo),i=L.indexOf(l);let m=-1,n=0;DIC.forEach((d,k)=>{const o=d.p&&(d.p==='d'?'t':'d');if(o&&POS[o].test(t)&&!POS[d.p].test(t))return;for(const x of d.t[i]){const y=plano(x);if(y.length>n&&nombra(t,[x],c,l)){m=k;n=y.length}}});return m}
+const cerrarCat=()=>{catYo++;catVer=null;catIt=[];$('secCat').hidden=true;$('bCat').hidden=false};
+const guardaCat=c=>{const T=leer('catalogos',{});T[c.id]={n:largo(c),f:catFecha,i:catIt.slice(0,400)};const e=Object.entries(T).sort((a,b)=>b[1].f-a[1].f).slice(0,3);if(!guardar('catalogos',Object.fromEntries(e)))guardar('catalogos',{[c.id]:{...T[c.id],i:catIt.slice(0,150)}})};
+function pintarCat(est){
+  const g={},s=$('secCat');for(const x of catIt)(g[x.t]??=[]).push(x);
+  const img=u=>https(u)?`<img src="${esc(https(u))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<i></i>';
+  let h=`<h2>${catVer!=null?esc(catVer<0?'Otras piezas':nomPieza(DIC[catVer])):'Piezas para '+esc(nombre(coche()))}</h2><p class="mut" role="status">${esc(est||'')}</p>`;
+  if(catVer!=null){
+    h+=`<div class="row" style="margin-bottom:12px"><button class="line" data-ct="v">Volver a las piezas</button>${catVer<0?'':'<button class="red" data-ct="b">Buscar más en Europa</button>'}</div><div class="rej">`+(g[catVer]||[]).map(x=>`<a href="${esc(https(x.u))}" target="_blank" rel="noopener">${img(x.g)}<span>${esc(x.n)}<small>${esc([x.p==null?'Sin precio':x.m!=='EUR'&&TASA[x.m]?'unos '+fmt(Math.round(x.p*TASA[x.m]),'EUR'):fmt(x.p,x.m),x.s].join(' · '))}</small></span></a>`).join('')+'</div>';
+  }else{
+    h+='<div class="row" style="margin-bottom:6px"><button class="line" data-ct="x">Cerrar</button><button class="line" data-ct="r">Actualizar</button></div>';
+    for(const[k,n]of Object.entries(GRUPOS)){const ps=DIC.map((d,i)=>[i,d]).filter(([i,d])=>d.g===k&&g[i]);if(ps.length)h+=`<h3 style="margin:22px 0 10px">${n}</h3><div class="rej">`+ps.map(([i,d])=>`<button data-ct="${i}">${img((g[i].find(x=>x.g)||{}).g)}<span>${esc(nomPieza(d))}<small>${g[i].length===1?'1 anuncio':g[i].length+' anuncios'}</small></span></button>`).join('')+'</div>'}
+    if(g[-1])h+=`<h3 style="margin:22px 0 10px">Sin clasificar</h3><div class="rej"><button data-ct="-1">${img((g[-1].find(x=>x.g)||{}).g)}<span>Otras piezas<small>${g[-1].length} anuncios</small></span></button></div>`;
+  }
+  s.innerHTML=h;s.hidden=false;$('bCat').hidden=true;
+}
+const catTxt=()=>`Guardado en este móvil el ${new Date(catFecha).toLocaleDateString('es-ES')}. Las fotos son de anuncios y tiendas.`;
+async function cargarCat(){
+  const c=coche(),yo=++catYo;catIt=[];catVer=null;catFecha=Date.now();pintarCat('Preparando…');await apiLista;if(yo!==catYo)return;
+  if(!api)return pintarCat('El catálogo solo funciona en la dirección de Vercel.');
+  const ya=new Set(),mete=(its,n,l)=>{for(const x of its||[]){const s=plano(x.titulo),t=s+' '+plano(x.ctx||'');if(ya.has(x.url)||NOPIEZA.test(s)||DEMANDA.test(s)||excluido(t,c)||!nombraCoche(t,c)||choca(t,{}))continue;ya.add(x.url);
+      const k=tipoPieza(x.titulo,l,c);if(k<0&&n!=='Club Saab de Suecia'&&x.precio>1500)continue;catIt.push({t:k,n:x.titulo.slice(0,90),p:x.precio>1.5?x.precio:null,m:x.moneda||'EUR',g:x.img||'',u:x.url,s:n})}};
+  const tareas=[];for(const[p,n,,l,op={}]of fuentesDe()){if(op.solo)continue;for(const q of op.fijo?[nombre(c)]:op.suelta?[c.modelo]:[nombre(c)+' '+LOTE[l],nombre(c)])tareas.push(async()=>mete((await pideApi(p,q)).items,n,l))}
+  const sec=seccionSaab(c);if(sec&&!fuera.includes('SE')){const baja=(r,h)=>async()=>{const j=await pideApi('sskrcat',r);mete(j.items,'Club Saab de Suecia','sv');if(h<3)for(const x of j.secciones||[])tareas.push(baja(x,h+1)),total++};tareas.push(baja(sec,1))}
+  let total=tareas.length,hechas=0,mal=0,activas=0;
+  await new Promise(fin=>{const sig=()=>{if(yo!==catYo)return fin();if(!tareas.length&&!activas)return fin();while(activas<5&&tareas.length){activas++;tareas.shift()().catch(()=>mal++).finally(()=>{activas--;hechas++;if(yo===catYo&&(hechas%4===0||!tareas.length))pintarCat(`Reuniendo piezas: ${hechas} de ${total} consultas, ${catIt.length} piezas.`);sig()})}};sig()});
+  if(yo!==catYo)return;if(catIt.length)guardaCat(c);pintarCat(catIt.length?`${catIt.length} piezas encontradas. `+catTxt():'No he encontrado piezas de este coche ahora mismo. Revisa el nombre del modelo o prueba más tarde.');
+}
+$('bCat').onclick=()=>{const c=coche();if(!c)return abrirCoche();const g=leer('catalogos',{})[c.id];if(g&&g.n===largo(c)&&g.i.length){catYo++;catIt=g.i;catFecha=g.f;catVer=null;pintarCat(`${catIt.length} piezas. `+catTxt())}else cargarCat()};
+$('secCat').onclick=e=>{const k=e.target.closest('[data-ct]')?.dataset.ct;if(k==null)return;
+  if(k==='x')return cerrarCat();if(k==='r')return void cargarCat();
+  if(k==='b'){const d=DIC[catVer];cerrarCat();$('texto').value=nomPieza(d);$('ref').value='';borrador();$('buscar').click();return}
+  catVer=k==='v'?null:+k;pintarCat(catTxt());$('secCat').scrollIntoView()};
+
 $('seguir').onclick=buscarAnuncios;
 
 $('buscar').onclick=async()=>{
@@ -639,9 +825,9 @@ $('buscar').onclick=async()=>{
     if(hayIA()){est.textContent=fotos.length?'Mirando la foto…':'Traduciendo la pieza a cada idioma…';
       try{id=await identificar(texto,ref,fotos.map(f=>f.b))}
       catch(e){if(!texto&&!ref)throw e;id=sinIA(texto,ref);id.aviso='La IA no ha respondido ('+errorTxt(e)+'). '+id.aviso}
-    }else{if(!texto&&!ref){verGemini();$('mas').open=true;$('secGem').scrollIntoView({behavior:'smooth'});throw Error('Sin clave no puedo leer la foto aquí. Usa la app de Gemini, abajo, o escribe qué pieza es.')}id=sinIA(texto,ref)}
-    est.textContent='';pintarIdent(fotos.length>0);pintarPortales();
-    if(fotos.length){$('buscar').disabled=false;est.textContent='Comprueba que he reconocido bien la pieza.';$('ident').scrollIntoView({behavior:'smooth'})}else await buscarAnuncios();
+    }else{if(!texto&&!ref){est.textContent='';$('buscar').disabled=false;$('recon').scrollIntoView({behavior:'smooth'});return void reconocer()}id=sinIA(texto,ref)}
+    est.textContent='';pintarIdent(fotos.length>0&&hayIA());pintarPortales();
+    if(fotos.length&&hayIA()){$('buscar').disabled=false;est.textContent='Comprueba que he reconocido bien la pieza.';$('ident').scrollIntoView({behavior:'smooth'})}else await buscarAnuncios();
   }catch(e){est.textContent=errorTxt(e)}
   $('buscar').disabled=false;
 };
@@ -680,7 +866,7 @@ function pintarGaraje(){
   $('garaje').innerHTML=coches.map(x=>`<button class="chip" data-c="${esc(x.id)}" aria-pressed="${x.id===activo}">${fotoOk(x.foto)?`<img src="${x.foto}" alt="">`:''}${esc([x.marca,x.modelo,x.ver].filter(Boolean).join(' '))}</button>`).join('')+'<button class="chip line" data-c="">Añadir coche</button>';
 }
 function abrirCoche(c){editando=c||null;$('dcT').textContent=c?'Editar vehículo':'Nuevo vehículo';$('cMarca').value=c?.marca||'';$('cModelo').value=c?.modelo||'';$('cVer').value=c?.ver||'';$('cAno').value=c?.ano||'';$('cNota').value=c?.nota||'';$('cExc').value=c?.exc||'';$('cBorrar').hidden=!c;fotoCoche=c?.foto||'';$('cEst').textContent='';pintarPrev();$('dCoche').showModal()}
-const limpiar=()=>{corrida++;ctrl?.abort();id=null;anuncios=[];$('ident').hidden=$('mas').hidden=$('secGem').hidden=$('secRes').hidden=$('secPort').hidden=$('secDir').hidden=$('secAv').hidden=true;modo='pieza';$('buscar').disabled=false;$('estado').textContent=''};
+const limpiar=()=>{cerrarCat();corrida++;ctrl?.abort();id=null;anuncios=[];$('ident').hidden=$('mas').hidden=$('secGem').hidden=$('secRes').hidden=$('secPort').hidden=$('secDir').hidden=$('secAv').hidden=true;modo='pieza';$('buscar').disabled=false;$('estado').textContent=''};
 $('cCam').onclick=()=>$('cfCam').click();$('cGal').onclick=()=>$('cfGal').click();$('cQuitar').onclick=()=>{fotoCoche='';pintarPrev()};
 $('cfCam').onchange=$('cfGal').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{fotoCoche='data:image/jpeg;base64,'+await b64(await reducir(f,900,.75));$('cEst').textContent='';pintarPrev()}catch{$('cEst').textContent='No puedo abrir esa foto. Prueba con JPG o PNG.'}};
 $('garaje').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(!b.dataset.c)return abrirCoche();if(b.dataset.c!==activo){activo=b.dataset.c;guardar('activo',activo);limpiar();pintarGaraje()}};
@@ -702,10 +888,10 @@ $('paises').onclick=e=>{const p=e.target.dataset.p;if(!p)return;fuera=p==='N'?Ob
 function pintarHist(){$('secHist').hidden=!hist.length;$('hist').innerHTML=hist.map((h,i)=>`<button class="line" data-h="${i}" style="width:100%;text-align:left;margin-bottom:8px">${esc(h.n)}: ${esc(h.pieza)} <span class="mut">· ${new Date(h.fecha).toLocaleDateString('es-ES')}</span></button>`).join('')}
 $('hist').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=hist[b.dataset.h];if(!coches.some(c=>c.id===h.coche)){$('estado').textContent='Ese coche ya no está en tu garaje.';scrollTo(0,0);return}
   limpiar();activo=h.coche;guardar('activo',activo);pintarGaraje();$('texto').value=h.texto;$('ref').value=h.ref;fotos=[];pintarFotos();borrador();id=JSON.parse(JSON.stringify(h.id));pintarIdent(true);$('seguir').textContent='Repetir la búsqueda';pintarPortales();$('ident').scrollIntoView({behavior:'smooth'})};
-function pintarFotos(){$('fotos').innerHTML=fotos.map((f,i)=>`<div><img src="${f.u}" alt="Foto ${i+1} de la pieza"><button data-i="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('')}
+function pintarFotos(){recon();$('fotos').innerHTML=fotos.map((f,i)=>`<div><img src="${f.u}" alt="Foto ${i+1} de la pieza"><button data-i="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('')}
 $('fotos').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;URL.revokeObjectURL(fotos[i].u);fotos.splice(i,1);pintarFotos()};
 async function reducir(f,max=1400,cal=.85){const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(Error()),'image/jpeg',cal))}
-const meter=async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){if(fotos.length>=3){$('estado').textContent='Máximo 3 fotos.';break}try{const b=await reducir(f);fotos.push({b,u:URL.createObjectURL(b)})}catch{$('estado').textContent='No puedo abrir esa foto. Prueba con JPG o PNG.'}}$('seguir').textContent='Es correcto, buscar anuncios';pintarFotos()};
+const meter=async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){if(fotos.length>=3){$('estado').textContent='Máximo 3 fotos.';break}try{const b=await reducir(f);fotos.push({b,u:URL.createObjectURL(b)})}catch{$('estado').textContent='No puedo abrir esa foto. Prueba con JPG o PNG.'}}$('seguir').textContent='Es correcto, buscar anuncios';pintarFotos();if(fotos.length&&!hayIA()){recon();$('recon').scrollIntoView({behavior:'smooth',block:'center'})}};
 $('fCam').onchange=$('fGal').onchange=meter;$('bCam').onclick=()=>$('fCam').click();$('bGal').onclick=()=>$('fGal').click();
 const AJ={kGem:'gem',mFoto:'mFoto',mBus:'mBus',eUrl:'eUrl',eKey:'eKey'};
 $('abrirAjustes').onclick=()=>{for(const k in AJ)$(k).value=cfg[AJ[k]]||'';$('mFoto').value||='gemini-3.8-flash';$('mBus').value||='gemini-2.5-flash-lite';$('dAjustes').showModal()};
